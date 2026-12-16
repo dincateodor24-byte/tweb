@@ -39,6 +39,19 @@ describe('Contractul notifier: POST /send', () => {
     expect(res.status).toBe(503);
   });
 
+  it('două cereri SIMULTANE cu aceeași cheie produc un singur mesaj (și când serviciul e lent)', async () => {
+    const app = createNotifier({ delayMs: 100 });
+    const [a, b] = await Promise.all([
+      request(app).post('/send').set('Idempotency-Key', 'notif-2').send(mesaj),
+      request(app).post('/send').set('Idempotency-Key', 'notif-2').send(mesaj),
+    ]);
+    const messages = await request(app).get('/messages');
+
+    expect([a.status, b.status].sort()).toEqual([200, 202]);
+    expect(a.body.id).toBe(b.body.id);
+    expect(messages.body).toHaveLength(1);
+  });
+
   it('modul de eroare poate fi schimbat din teste prin /admin/failure-mode', async () => {
     const app = createNotifier();
     await request(app).post('/admin/failure-mode').send({ mode: 'error' });
