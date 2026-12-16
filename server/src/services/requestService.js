@@ -7,6 +7,7 @@ import { checkTransition, canEdit, allowedActions } from '../domain/workflow.js'
 import { forbidden, notFound, conflict, badRequest } from '../errors.js';
 import { recordAudit, getTimeline as buildTimeline } from './auditService.js';
 import { requestScope, findVisibleRequest } from './access.js';
+import { queueNotifications, scheduleDispatch } from './notificationService.js';
 
 const { Request, User, Decision, ClarificationReply, Attachment } = models;
 
@@ -217,7 +218,7 @@ export async function applyTransition({ user, id, action, changes = {}, extra, d
     throw transitionError(check);
   }
 
-  await withTransaction(async (transaction) => {
+  const notificationIds = await withTransaction(async (transaction) => {
     const [affected] = await Request.update(
       { ...changes, status: check.to, version: sequelize.literal('version + 1'), updatedAt: now },
       // WHERE status = starea citită: dacă între timp altă cerere a schimbat-o, nu se modifică nimic.
@@ -244,7 +245,13 @@ export async function applyTransition({ user, id, action, changes = {}, extra, d
       },
       { transaction },
     );
+
+    // Emailurile intră în coadă tot în tranzacție: dacă ceva de mai sus eșuează, nu pleacă nimic.
+    return queueNotifications(action, request, { reviewerId: changes.reviewerId, details, transaction });
   });
+
+  // Trimiterea propriu-zisă: după commit, în fundal, fără să întârzie răspunsul.
+  scheduleDispatch(notificationIds);
 
   return getRequest(user, id, { ip });
 }

@@ -248,14 +248,14 @@ describe('Trimiterea prin serviciul simulat', () => {
   it('reîncercările după timeout NU dublează emailul (Idempotency-Key)', async () => {
     // Serviciul răspunde mai încet decât așteptăm noi: fiecare încercare „expiră” la noi,
     // dar serviciul primește toate cele 3 cereri. Cheia face ca emailul să plece o singură dată.
-    await setFailureMode('none', 300);
+    await setFailureMode('none', 1000);
     const id = await ciornaAnei();
     await asAna.post(`/api/requests/${id}/submit`);
 
     const [result] = await dispatchNotifications(await pendingIds(), { ...fast, transport, maxAttempts: 3 });
     expect(result).toMatchObject({ status: 'failed', attempts: 3 });
 
-    await new Promise((r) => setTimeout(r, 500)); // lăsăm serviciul să termine
+    await new Promise((r) => setTimeout(r, 1200)); // lăsăm serviciul să termine cele 3 cereri
     expect(await received()).toHaveLength(1);
   });
 

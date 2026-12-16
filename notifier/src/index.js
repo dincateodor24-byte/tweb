@@ -36,23 +36,34 @@ export function createNotifier({ failureMode = process.env.NOTIFIER_FAILURE_MODE
       return res.status(400).json({ error: 'Câmpurile to, subject și body sunt obligatorii' });
     }
     if (key && seenKeys.has(key)) {
-      return res.status(200).json({ id: seenKeys.get(key), duplicate: true });
+      // Cheia e deja văzută (sau mesajul cu ea e încă „în lucru”): așteptăm rezultatul primei cereri.
+      const id = await seenKeys.get(key);
+      if (id) return res.status(200).json({ id, duplicate: true });
+      // prima cerere a eșuat: tratăm aceasta ca pe o încercare nouă (mai jos)
     }
+
+    // Rezervăm cheia IMEDIAT, înainte de orice pauză, ca o a doua cerere simultană
+    // să nu treacă și ea de verificarea de mai sus.
+    let settle;
+    if (key) seenKeys.set(key, new Promise((resolve) => (settle = resolve)));
+    const fail = (status, error) => {
+      if (key) {
+        seenKeys.delete(key);
+        settle(null);
+      }
+      return res.status(status).json({ error });
+    };
 
     if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
     if (state.failureMode === 'timeout') {
       await new Promise((r) => setTimeout(r, 10_000));
     }
-    if (state.failureMode === 'error') {
-      return res.status(503).json({ error: 'Serviciu indisponibil (simulat)' });
-    }
-    if (state.failureMode === 'flaky' && Math.random() < 0.5) {
-      return res.status(503).json({ error: 'Eroare intermitentă (simulată)' });
-    }
+    if (state.failureMode === 'error') return fail(503, 'Serviciu indisponibil (simulat)');
+    if (state.failureMode === 'flaky' && Math.random() < 0.5) return fail(503, 'Eroare intermitentă (simulată)');
 
     const id = randomUUID();
     messages.push({ id, to, subject, body, receivedAt: new Date().toISOString() });
-    if (key) seenKeys.set(key, id);
+    if (key) settle(id);
     return res.status(202).json({ id, duplicate: false });
   });
 

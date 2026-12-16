@@ -34,6 +34,10 @@ export const config = {
   notifierUrl: env.NOTIFIER_URL || 'http://localhost:4100',
   notifierTimeoutMs: Number(env.NOTIFIER_TIMEOUT_MS || 2000),
   notifierMaxAttempts: Number(env.NOTIFIER_MAX_ATTEMPTS || 3),
+  // pauza dintre încercări: 200 ms, apoi 400 ms (se dublează)
+  notifierBackoffMs: Number(env.NOTIFIER_BACKOFF_MS || 200),
+  // În teste NU trimitem nimic automat „în fundal”: testele apelează trimiterea explicit.
+  notifierAutoDispatch: !isTest,
   bcryptRounds: isTest ? 4 : Number(env.BCRYPT_ROUNDS || 10),
 };
 

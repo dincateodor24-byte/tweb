@@ -171,6 +171,21 @@ Body:   { "to": "email", "subject": "text", "body": "text" }
 
 Moduri de eroare simulate (`NOTIFIER_FAILURE_MODE` sau `POST /admin/failure-mode`): `none`, `error` (503), `timeout`, `flaky` (50% erori).
 
+**Cine primește ce** (`server/src/services/notificationService.js`, funcția `messagesFor`):
+
+| Acțiune | Destinatar | Subiect |
+|---|---|---|
+| `submit` | solicitantul | Cererea #N a fost depusă |
+| `assign` | evaluatorul și solicitantul | Cerere nouă de evaluat / Cererea a intrat în evaluare |
+| `reassign` | noul evaluator | Cerere nouă de evaluat |
+| `request_clarification` | solicitantul | Clarificări cerute (cu întrebarea) |
+| `respond_clarification` | evaluatorul | Răspuns la clarificări (cu răspunsul) |
+| `approve` / `reject` | solicitantul | Cererea a fost aprobată / respinsă (cu motivul) |
+
+**Ce se reîncearcă:** 5xx, 408, 429, timeout și serviciu oprit. **Nu** se reîncearcă: celelalte 4xx (de exemplu 400), pentru că nu se repară singure.
+
+**Limite cunoscute:** trimiterea pornește în fundal, în același proces. Dacă serverul se oprește între commit și trimitere, rândul rămâne `pending` și nu există încă un proces care să-l reia (variantă pentru M3: o comandă care retrimite rândurile `pending` mai vechi de câteva minute).
+
 ## 7. Structura repo-ului
 
 ```
