@@ -37,5 +37,5 @@ Dacă oricare pas aruncă o eroare, SQLite anulează tot. Imutabilitatea e prote
 ## Limite
 
 - Triggerele protejează împotriva aplicației și a utilizatorilor, dar **nu** împotriva cuiva care are acces direct la fișierul `.sqlite` și poate șterge triggerele. O soluție ar fi un lanț de hash-uri (fiecare intrare conține hash-ul celei anterioare) sau exportul periodic către un sistem extern. Nu le implementăm, dar le menționăm.
-- SQLite are un singur scriitor la un moment dat, deci tranzacțiile serializează scrierile (vezi `docs/capacity.md`).
+- SQLite are un singur scriitor la un moment dat. Tranzacțiile trec printr-o coadă din proces (`withTransaction`, `server/src/db.js`), altfel două cereri simultane dau eroare (descoperit de testul de concurență, vezi `docs/ai-usage.md`). Soluția e valabilă pentru un singur proces Node (vezi `docs/capacity.md`).
 - Ceasul e cel al serverului; nu folosim marcaje temporale certificate.

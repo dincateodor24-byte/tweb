@@ -1,6 +1,7 @@
 // Regulile de business pentru cereri.
 // Fiecare operație care schimbă ceva rulează într-o TRANZACȚIE împreună cu auditul ei (invariantul I3).
 import { sequelize, models } from '../models/index.js';
+import { withTransaction } from '../db.js';
 import { checkTransition, canEdit, allowedActions } from '../domain/workflow.js';
 import { forbidden, notFound, conflict, badRequest } from '../errors.js';
 import { recordAudit } from './auditService.js';
@@ -50,7 +51,7 @@ export function toDto(request, user) {
 }
 
 export async function createDraft(user, data, { ip, now = new Date() } = {}) {
-  return sequelize.transaction(async (transaction) => {
+  return withTransaction(async (transaction) => {
     const fields = Object.fromEntries(EDITABLE_FIELDS.filter((f) => f in data).map((f) => [f, data[f]]));
     const request = await Request.create(
       { ...fields, applicantId: user.id, status: 'draft', createdAt: now, updatedAt: now },
@@ -109,7 +110,7 @@ export async function updateRequest(user, id, data, { ip, now = new Date() } = {
 
   const changes = Object.fromEntries(EDITABLE_FIELDS.filter((f) => f in data).map((f) => [f, data[f]]));
 
-  await sequelize.transaction(async (transaction) => {
+  await withTransaction(async (transaction) => {
     // Actualizare CONDIȚIONATĂ: reușește doar dacă starea nu s-a schimbat între timp.
     const [affected] = await Request.update(
       { ...changes, version: sequelize.literal('version + 1'), updatedAt: now },
@@ -173,7 +174,7 @@ export async function applyTransition({ user, id, action, changes = {}, extra, d
     throw transitionError(check);
   }
 
-  await sequelize.transaction(async (transaction) => {
+  await withTransaction(async (transaction) => {
     const [affected] = await Request.update(
       { ...changes, status: check.to, version: sequelize.literal('version + 1'), updatedAt: now },
       // WHERE status = starea citită: dacă între timp altă cerere a schimbat-o, nu se modifică nimic.

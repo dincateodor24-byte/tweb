@@ -29,6 +29,11 @@ _Se completează în M3: procesor, memorie RAM, sistem de operare, versiunea Nod
 
 SQLite permite **un singur scriitor** la un moment dat. La multe depuneri și decizii simultane, scrierile se pun la coadă. Prin urmare, ne așteptăm ca operațiile de scriere (care conțin tranzacția stare + audit) să fie primele care cresc p95. Verificăm în M3.
 
+**Confirmat în M2.** Pentru corectitudine, toate tranzacțiile de scriere trec printr-o coadă din proces (`withTransaction` în `server/src/db.js`), deci rulează strict una după alta. Consecințe:
+- scrierile nu mai eșuează cu `SQLITE_BUSY`, dar timpul lor de așteptare crește odată cu numărul de utilizatori simultani care scriu;
+- citirile nu trec prin coadă, iar modul WAL le permite să ruleze în paralel cu scrierea;
+- soluția e valabilă pentru **un singur proces Node**. Cu mai multe procese (cluster) ar fi nevoie de un SGBD cu mai mulți scriitori (de exemplu PostgreSQL).
+
 ## 5. Rezultate
 
 _Se completează în M3._

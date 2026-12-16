@@ -2,7 +2,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
-import { sequelize, models } from '../models/index.js';
+import { models } from '../models/index.js';
+import { withTransaction } from '../db.js';
 import { conflict, unauthenticated } from '../errors.js';
 import { recordAudit } from './auditService.js';
 
@@ -26,7 +27,7 @@ export async function register({ email, password, fullName }, { ip } = {}) {
   const passwordHash = await bcrypt.hash(password, config.bcryptRounds);
 
   // Contul și intrarea de audit se salvează împreună.
-  return sequelize.transaction(async (transaction) => {
+  return withTransaction(async (transaction) => {
     // Rolul e fixat aici: înregistrarea publică creează DOAR solicitanți.
     const user = await User.create({ email: normalized, passwordHash, fullName, role: 'applicant' }, { transaction });
     await recordAudit(

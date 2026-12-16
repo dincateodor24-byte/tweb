@@ -2,6 +2,7 @@
 // IMPORTANT: când auditul însoțește o schimbare de stare, apelantul trimite `transaction`,
 // ca intrarea de audit și schimbarea să fie salvate împreună sau deloc (invariantul I3).
 import { models } from '../models/index.js';
+import { withTransaction } from '../db.js';
 
 /**
  * @param {object} entry
@@ -18,20 +19,23 @@ import { models } from '../models/index.js';
  * @param {{transaction?: import('sequelize').Transaction}} [options]
  */
 export async function recordAudit(entry, { transaction } = {}) {
-  return models.AuditLog.create(
-    {
-      actorId: entry.actor?.id ?? null,
-      actorRole: entry.actor?.role ?? null,
-      action: entry.action,
-      targetType: entry.targetType,
-      targetId: entry.targetId ?? null,
-      fromStatus: entry.fromStatus ?? null,
-      toStatus: entry.toStatus ?? null,
-      outcome: entry.outcome,
-      details: entry.details ?? null,
-      ip: entry.ip ?? null,
-      ...(entry.at ? { createdAt: entry.at } : {}),
-    },
-    { transaction },
-  );
+  const row = {
+    actorId: entry.actor?.id ?? null,
+    actorRole: entry.actor?.role ?? null,
+    action: entry.action,
+    targetType: entry.targetType,
+    targetId: entry.targetId ?? null,
+    fromStatus: entry.fromStatus ?? null,
+    toStatus: entry.toStatus ?? null,
+    outcome: entry.outcome,
+    details: entry.details ?? null,
+    ip: entry.ip ?? null,
+    ...(entry.at ? { createdAt: entry.at } : {}),
+  };
+
+  if (transaction) return models.AuditLog.create(row, { transaction });
+
+  // Fără tranzacție primită (de exemplu „acces refuzat”, „login eșuat”): scrierea intră totuși
+  // la coada de scrieri, ca să nu se amestece cu tranzacția altei cereri aflate în desfășurare.
+  return withTransaction((t) => models.AuditLog.create(row, { transaction: t }));
 }

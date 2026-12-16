@@ -1,5 +1,5 @@
 // Reunește toate modelele și definește LEGĂTURILE dintre tabele (cheile străine).
-import { sequelize } from '../db.js';
+import { sequelize, configureStorage } from '../db.js';
 import { defineUser } from './user.js';
 import { defineRequest } from './request.js';
 import { defineAttachment } from './attachment.js';
@@ -55,6 +55,7 @@ export { sequelize };
  * @param {{ reset?: boolean }} options reset=true șterge tot și pornește de la zero (teste, seed)
  */
 export async function initDatabase({ reset = false } = {}) {
+  await configureStorage();
   if (reset) {
     // La ștergere ignorăm temporar cheile străine, altfel RESTRICT ar bloca golirea tabelelor.
     await sequelize.query('PRAGMA foreign_keys = OFF');
