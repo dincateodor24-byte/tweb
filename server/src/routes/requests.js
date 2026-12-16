@@ -3,7 +3,7 @@
 // Regulile de business stau în services/requestService.js și domain/workflow.js.
 import { Router } from 'express';
 import { z } from 'zod';
-import { CATEGORIES } from '../domain/constants.js';
+import { CATEGORIES, DECISION_TYPES } from '../domain/constants.js';
 import { validate } from '../middleware/validate.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import * as requestService from '../services/requestService.js';
@@ -22,6 +22,19 @@ const updateSchema = z
   .refine((data) => Object.keys(data).length > 0, { message: 'Trimiteți cel puțin un câmp de modificat' });
 
 const idParams = z.object({ id: z.coerce.number().int().positive('Id invalid') });
+
+const assignSchema = z.object({
+  reviewerId: z.number({ error: 'Alegeți un evaluator' }).int().positive(),
+});
+
+const decisionSchema = z.object({
+  decision: z.enum(DECISION_TYPES, { error: 'Decizia trebuie să fie approve, reject sau request_clarification' }),
+  reason: z.string().trim().min(10, 'Motivul trebuie să aibă minimum 10 caractere').max(2000),
+});
+
+const replySchema = z.object({
+  message: z.string().trim().min(5, 'Răspunsul trebuie să aibă minimum 5 caractere').max(2000),
+});
 
 const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -54,6 +67,29 @@ export function requestsRouter() {
   router.post('/:id/submit', validate(idParams, 'params'), async (req, res) => {
     res.json({ request: await requestService.submitRequest(req.user, req.valid.params.id, { ip: req.ip }) });
   });
+
+  // requireRole pus ÎNAINTE de validare: un solicitant primește 403 fără să afle ceva despre evaluatori.
+  router.post('/:id/assign', requireRole('admin'), validate(idParams, 'params'), validate(assignSchema), async (req, res) => {
+    const { id } = req.valid.params;
+    const updated = await requestService.assignReviewer(req.user, id, req.valid.body.reviewerId, { ip: req.ip });
+    res.json({ request: updated });
+  });
+
+  router.post('/:id/decisions', requireRole('reviewer'), validate(idParams, 'params'), validate(decisionSchema), async (req, res) => {
+    const updated = await requestService.decide(req.user, req.valid.params.id, req.valid.body, { ip: req.ip });
+    res.json({ request: updated });
+  });
+
+  router.post(
+    '/:id/clarification-replies',
+    requireRole('applicant'),
+    validate(idParams, 'params'),
+    validate(replySchema),
+    async (req, res) => {
+      const updated = await requestService.replyToClarification(req.user, req.valid.params.id, req.valid.body, { ip: req.ip });
+      res.json({ request: updated });
+    },
+  );
 
   return router;
 }

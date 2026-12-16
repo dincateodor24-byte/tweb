@@ -208,3 +208,64 @@ export async function applyTransition({ user, id, action, changes = {}, extra, d
 export async function submitRequest(user, id, { ip, now = new Date() } = {}) {
   return applyTransition({ user, id, action: 'submit', changes: { submittedAt: now }, ip, now });
 }
+
+/**
+ * Adminul repartizează cererea unui evaluator.
+ * Dacă cererea e `submitted`, e o repartizare (→ in_review);
+ * dacă e deja în evaluare, e o re-repartizare (starea rămâne aceeași).
+ */
+export async function assignReviewer(user, id, reviewerId, { ip, now = new Date() } = {}) {
+  const reviewer = await User.findByPk(reviewerId);
+  if (!reviewer || reviewer.role !== 'reviewer') {
+    throw badRequest('Evaluator invalid', [{ path: 'reviewerId', message: 'Utilizatorul ales nu este evaluator' }]);
+  }
+
+  const request = await findVisibleRequest(user, id, { ip });
+  const action = request.status === 'submitted' ? 'assign' : 'reassign';
+  if (action === 'reassign' && request.reviewerId === reviewerId) {
+    throw conflict('Cererea este deja repartizată acestui evaluator');
+  }
+
+  return applyTransition({
+    user,
+    id,
+    action,
+    changes: { reviewerId },
+    details: { reviewerId, previousReviewerId: request.reviewerId },
+    ip,
+    now,
+  });
+}
+
+/**
+ * Evaluatorul repartizat decide: approve | reject | request_clarification.
+ * Decizia și motivul se scriu în `decisions` (append-only) ÎN ACEEAȘI tranzacție cu starea și auditul.
+ */
+export async function decide(user, id, { decision, reason }, { ip, now = new Date() } = {}) {
+  const isFinal = decision === 'approve' || decision === 'reject';
+  return applyTransition({
+    user,
+    id,
+    action: decision,
+    changes: isFinal ? { decidedAt: now } : {},
+    extra: (transaction) =>
+      Decision.create({ requestId: id, reviewerId: user.id, decision, reason, createdAt: now }, { transaction }),
+    details: { decision, reason },
+    ip,
+    now,
+  });
+}
+
+/** Solicitantul răspunde la clarificări; cererea revine la evaluator. */
+export async function replyToClarification(user, id, { message }, { ip, now = new Date() } = {}) {
+  return applyTransition({
+    user,
+    id,
+    action: 'respond_clarification',
+    extra: (transaction) =>
+      ClarificationReply.create({ requestId: id, authorId: user.id, message, createdAt: now }, { transaction }),
+    details: { message },
+    ip,
+    now,
+  });
+}
