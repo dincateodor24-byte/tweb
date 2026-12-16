@@ -11,3 +11,6 @@ dist/
 *.log
 load/results/
 zap/reports/*.tmp
+
+# Setari si skill-uri locale ale agentului AI (nu fac parte din proiect)
+.claude/
