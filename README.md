@@ -1,5 +1,7 @@
 # Aprobări administrative și conformitate
 
+[![CI](https://github.com/dincateodor24-byte/tweb/actions/workflows/ci.yml/badge.svg)](https://github.com/dincateodor24-byte/tweb/actions/workflows/ci.yml)
+
 Proiect **Tehnologii Web 2026–2027**, tema 10. Pachete arhitecturale obligatorii: **AUD** (jurnalizare și reconstrucție) și **SEC** (evaluare securitate cu OWASP ZAP).
 
 Solicitanții depun cereri, evaluatorii le verifică pe etape, iar administratorii auditează deciziile.
@@ -69,6 +71,8 @@ npm run coverage   # teste + raport (server/coverage/index.html)
 ```
 
 Pragurile de coverage (≥ 70% statements, ≥ 60% branches) sunt impuse în `server/vitest.config.js`. Detalii în `docs/testing.md`.
+
+La fiecare push pe `main` și la fiecare pull request, GitHub Actions (`.github/workflows/ci.yml`) instalează proiectul de la zero, rulează testele cu coverage și construiește clientul. Rezultatul se vede în tab-ul **Actions** al repo-ului, iar raportul de coverage se poate descărca de acolo (artefactul `coverage-server`).
 
 ## Build și rulare în producție
 

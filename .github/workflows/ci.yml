@@ -1,0 +1,61 @@
+# Integrare continuă (CI): la fiecare push și pull request, GitHub pornește un calculator
+# curat (Ubuntu), instalează proiectul de la zero și rulează testele.
+# Dacă ceva pică, commit-ul primește un X roșu; dacă trece, o bifă verde.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    name: Server — teste și coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descarcă codul
+        uses: actions/checkout@v4
+
+      - name: Instalează Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            notifier/package-lock.json
+
+      # npm ci instalează exact versiunile din package-lock.json (reproductibil)
+      - name: Instalează dependențele serverului
+        run: npm ci --prefix server
+
+      - name: Instalează dependențele notifier-ului (folosit în testele de contract)
+        run: npm ci --prefix notifier
+
+      - name: Rulează testele cu coverage (pică dacă e sub praguri)
+        run: npm run coverage --prefix server
+
+      - name: Salvează raportul de coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-server
+          path: server/coverage/
+
+  client:
+    name: Client — build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Instalează dependențele clientului
+        run: npm ci --prefix client
+
+      - name: Construiește aplicația pentru producție
+        run: npm run build --prefix client
