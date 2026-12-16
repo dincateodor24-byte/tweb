@@ -59,6 +59,11 @@ export function requestsRouter() {
     res.json({ request: await requestService.getRequest(req.user, req.valid.params.id, { ip: req.ip }) });
   });
 
+  // Cronologia (pachetul AUD): istoria cererii reconstituită din jurnalul de audit.
+  router.get('/:id/timeline', validate(idParams, 'params'), async (req, res) => {
+    res.json(await requestService.getTimeline(req.user, req.valid.params.id, { ip: req.ip }));
+  });
+
   router.patch('/:id', validate(idParams, 'params'), validate(updateSchema), async (req, res) => {
     const updated = await requestService.updateRequest(req.user, req.valid.params.id, req.valid.body, { ip: req.ip });
     res.json({ request: updated });

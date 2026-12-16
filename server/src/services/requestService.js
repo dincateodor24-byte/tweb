@@ -4,7 +4,7 @@ import { sequelize, models } from '../models/index.js';
 import { withTransaction } from '../db.js';
 import { checkTransition, canEdit, allowedActions } from '../domain/workflow.js';
 import { forbidden, notFound, conflict, badRequest } from '../errors.js';
-import { recordAudit } from './auditService.js';
+import { recordAudit, getTimeline as buildTimeline } from './auditService.js';
 import { requestScope, findVisibleRequest } from './access.js';
 
 const { Request, User, Decision, ClarificationReply, Attachment } = models;
@@ -78,6 +78,12 @@ export async function createDraft(user, data, { ip, now = new Date() } = {}) {
 export async function getRequest(user, id, { ip } = {}) {
   const request = await findVisibleRequest(user, id, { ip, include: DETAIL_INCLUDE });
   return toDto(request, user);
+}
+
+/** Cronologia: aceeași regulă de acces ca la citirea cererii (404 dacă nu ai voie). */
+export async function getTimeline(user, id, { ip } = {}) {
+  const request = await findVisibleRequest(user, id, { ip });
+  return buildTimeline(request, user);
 }
 
 export async function listRequests(user, { page = 1, pageSize = 20 } = {}) {

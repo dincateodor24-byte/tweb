@@ -37,10 +37,59 @@ Evenimentele importante se înregistrează cu **actor, timp, obiect, acțiune ș
 3. **Imutabilitate:** un test încearcă `UPDATE` și `DELETE` direct în baza de date pe `audit_logs` și verifică că sunt respinse; API-ul nu are niciun endpoint de modificare.
 4. **Acces:** `GET /api/audit` → 200 pentru admin, 403 pentru solicitant și evaluator; cronologia unei cereri e vizibilă doar proprietarului, evaluatorului repartizat și adminului.
 
+## Implementare (M2)
+
+| Ce | Unde |
+|---|---|
+| Tabelul și imutabilitatea (triggere + hook-uri) | `server/src/models/auditLog.js`, `models/triggers.js`, `models/appendOnly.js` |
+| Scrierea în aceeași tranzacție cu starea | `server/src/services/requestService.js` → `applyTransition`; `services/auditService.js` → `recordAudit` |
+| Coada de scrieri SQLite | `server/src/db.js` → `withTransaction` |
+| Cronologia și reconstituirea stării | `services/auditService.js` → `getTimeline`; ruta `GET /api/requests/:id/timeline` |
+| Jurnalul complet, doar admin | `server/src/routes/audit.js` → `GET /api/audit` |
+
+**Cine vede ce:**
+
+| | Cronologia unei cereri | Jurnalul complet `/api/audit` |
+|---|---|---|
+| Solicitant (proprietar) | doar evenimentele reușite, fără IP | 403, iar încercarea se notează `audit.view` / `denied` |
+| Evaluator repartizat | doar evenimentele reușite, fără IP | 403, iar încercarea se notează |
+| Administrator | tot, inclusiv încercările refuzate și IP-ul | 200, iar consultarea se notează `audit.view` / `success` |
+| Oricine altcineva | 404 (nu aflăm că cererea există) | 401 / 403 |
+
+**Reconstituirea:** serverul parcurge evenimentele reușite ale cererii și refăce starea pas cu pas. Răspunsul conține `currentStatus` (din tabelul `requests`), `reconstructedStatus` (din jurnal) și `consistent`. `consistent` e `true` doar dacă fiecare pas pornește din starea lăsată de cel dinainte **și** starea finală coincide cu cea reală. O schimbare făcută pe ocolite, direct în baza de date, apare ca `consistent: false`.
+
 ## Cum se demonstrează
 
-_Se completează în M2 cu comenzile exacte (vezi README, secțiunea „Demonstrație AUD”)._
+**1. Prin teste (reproductibil):**
+
+```bash
+cd server
+npx vitest run test/integration/audit-timeline.test.js test/integration/database.test.js
+```
+
+| Test | Ce dovedește |
+|---|---|
+| `conține toate evenimentele, în ordine…` | reconstrucția: 7 evenimente, de la creare la aprobare, cu actorul fiecăruia |
+| `starea reconstituită din jurnal coincide…` | `consistent: true` pe un flux real |
+| `detectează o schimbare de stare făcută pe ocolite…` | `consistent: false` dacă starea e schimbată fără audit |
+| `dacă scrierea auditului eșuează, cererea rămâne draft` (`requests-applicant.test.js`) | atomicitatea (I3) |
+| `UPDATE / DELETE pe audit_logs e refuzat` (`database.test.js`) | imutabilitatea la nivel de bază de date (I4) |
+| `nu există nicio rută care să modifice…` | imutabilitatea prin API |
+| `solicitantul și evaluatorul primesc 403…`, `citirea jurnalului e și ea auditată` | accesul la jurnal |
+
+**2. Manual, pe datele seed:** se completează după pasul de seed (cu `curl` sau din interfață în M3).
+
+## Rezultate
+
+- Toate testele de mai sus trec (M2: 166 de teste în total).
+- **Probe de verificare** (am stricat intenționat codul și am urmărit că testele pică):
+  - auditul scris în afara tranzacției: pică testul de rollback;
+  - `consistent` forțat la `true`: pică testul de detectare;
+  - fără filtrul care ascunde refuzurile de non-admini: pică testul de acces;
+  - triggerele dezactivate: pică cele 8 teste de imutabilitate.
 
 ## Limite
 
-_Se completează în ADR._
+- Triggerele nu protejează împotriva cuiva care are acces direct la fișierul `.sqlite` și le poate șterge. Detectarea prin `consistent` prinde schimbările de stare fără audit, dar nu și ștergerea unor intrări de audit împreună cu triggerele. O protecție mai puternică ar fi un lanț de hash-uri (fiecare intrare conține hash-ul celei anterioare). Vezi ADR 0001.
+- Ordinea evenimentelor se bazează pe ora serverului și pe id-ul crescător.
+- Detaliile de audit conțin motivele deciziilor și emailul încercat la login-urile eșuate, dar niciodată parole sau hash-uri (verificat de test).

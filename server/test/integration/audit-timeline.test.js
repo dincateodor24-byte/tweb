@@ -93,6 +93,20 @@ describe('GET /api/requests/:id/timeline — reconstituirea istoriei', () => {
     });
   });
 
+  it('detectează o schimbare de stare făcută pe ocolite, fără audit (consistent: false)', async () => {
+    const created = await asAna.post('/api/requests').send({
+      title: 'Bursă de merit',
+      category: 'bursa_merit',
+      description: 'Solicit bursa de merit pentru media 9,80 din anul anterior.',
+    });
+    const id = created.body.request.id;
+    // Cineva cu acces direct la baza de date „aprobă” cererea, ocolind aplicația (deci fără audit).
+    await models.Request.sequelize.query("UPDATE requests SET status = 'approved' WHERE id = ?", { replacements: [id] });
+
+    const res = await asAdmin.get(`/api/requests/${id}/timeline`);
+    expect(res.body).toMatchObject({ currentStatus: 'approved', reconstructedStatus: 'draft', consistent: false });
+  });
+
   it('deciziile apar în cronologie cu motivul lor', async () => {
     const id = await fluxComplet();
     const { events } = (await asAdmin.get(`/api/requests/${id}/timeline`)).body;

@@ -9,6 +9,7 @@ import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { authRouter } from './routes/auth.js';
 import { requestsRouter } from './routes/requests.js';
+import { auditRouter } from './routes/audit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export function createApp({ loginLimit } = {}) {
@@ -29,6 +30,7 @@ export function createApp({ loginLimit } = {}) {
 
   app.use('/api/auth', authRouter({ loginLimit }));
   app.use('/api/requests', requestsRouter());
+  app.use('/api/audit', auditRouter());
 
   // Orice altă adresă /api → 404 în formatul standard
   app.use('/api', notFoundHandler);
