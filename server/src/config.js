@@ -53,6 +53,8 @@ export const config = {
   notifierBackoffMs: Number(env.NOTIFIER_BACKOFF_MS || 200),
   // În teste NU trimitem nimic automat „în fundal”: testele apelează trimiterea explicit.
   notifierAutoDispatch: !isTest,
+  // Seed-ul îl oprește temporar: datele generate nu trebuie să trimită emailuri.
+  notificationsEnabled: true,
   notifierMode: resolveNotifierMode(env, isTest),
   // Trimitere reală prin SMTP (Gmail: smtp.gmail.com, port 465, cu „parolă de aplicație”).
   smtp: {

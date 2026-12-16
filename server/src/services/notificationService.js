@@ -121,6 +121,7 @@ export function messagesFor(action, request, { reviewerId, details = {} } = {}) 
  * Scrie emailurile în coadă, ÎN tranzacția primită. Întoarce id-urile rândurilor create.
  */
 export async function queueNotifications(action, request, { reviewerId, details, transaction }) {
+  if (!config.notificationsEnabled) return [];
   const messages = messagesFor(action, request, { reviewerId, details }).filter((m) => m.userId);
   if (!messages.length) return [];
 

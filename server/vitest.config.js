@@ -16,7 +16,7 @@ export default defineConfig({
       // Excluderi justificate (vezi docs/testing.md, secțiunea Coverage):
       exclude: [
         'src/index.js', // doar pornește serverul pe un port
-        'src/seed/**', // script de generare a datelor, verificat prin rulare
+        'src/seed/**', // generatorul de date: verificat de test/integration/seed.test.js prin rezultat (reguli, consistență), nu prin linii acoperite
         'src/config.js', // doar citește variabile de mediu cu valori implicite (configurare)
       ],
       reporter: ['text', 'html', 'json-summary'],

@@ -41,7 +41,7 @@ Un flux complet în browser: solicitantul depune, adminul repartizează, evaluat
 - Se măsoară pentru `server/src/**`.
 - **Excluderi justificate:**
   - `src/index.js`: doar pornește serverul pe un port;
-  - `src/seed/**`: script de generare a datelor, verificat separat prin rulare;
+  - `src/seed/**`: generatorul de date, verificat de `seed.test.js` prin rezultat (volum, stări, decizii, cronologii consistente, fără emailuri, reproductibil), nu prin procent de linii;
   - `src/config.js`: doar citește variabilele de mediu și pune valori implicite. Fără excludere, fiecare `||` din el ar conta ca ramură netestată, deși nu conține reguli de business.
 - **Praguri impuse în configurare:** ≥ 70% statements, ≥ 60% branches. Dacă scad sub prag, `npm run coverage` eșuează.
 - Raportul de lacune (ce nu e testat și ce risc implică) e în secțiunea 5.

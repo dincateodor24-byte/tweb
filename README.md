@@ -43,13 +43,19 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 npm run seed
 ```
 
-Comanda șterge și recreează baza de date, cu **240 de cereri** sintetice în toate stările, plus istoricul lor complet de audit. Datele sunt generate cu un seed fix, deci sunt identice la fiecare rulare, și nu conțin persoane reale.
+Comanda șterge și recreează baza de date (`server/data/app.sqlite`), cu **240 de cereri** sintetice în toate cele 6 stări și toate categoriile, plus istoricul lor complet de audit (aproximativ 900 de intrări). Durează câteva secunde.
+
+- Datele sunt generate cu un seed fix (`faker`, locale română), deci sunt **identice la fiecare rulare**, și nu conțin persoane reale.
+- Cererile **nu** se scriu direct în tabele: trec prin aceleași funcții ca API-ul (creare, depunere, repartizare, decizie, clarificări). De aceea respectă mașina de stări, au decizii cu motiv, iar cronologia fiecărei cereri e consistentă (`consistent: true`).
+- Există și istorii mai complicate: clarificări cu răspuns, re-repartizări, editări de ciornă.
+- Seed-ul **nu** pune emailuri în coadă, deci nu trimite nimic, nici cu Gmail activ.
+- În producție (`NODE_ENV=production`) comanda refuză să ruleze fără `--force`.
 
 Conturi de test create de seed (parolă comună: `Parola123!`):
 
 | Rol | Email |
 |---|---|
-| Administrator | `admin1@exemplu.test` |
+| Administrator | `admin1@exemplu.test`, `admin2@exemplu.test` |
 | Evaluator | `evaluator1@exemplu.test` … `evaluator8@exemplu.test` |
 | Solicitant | `solicitant1@exemplu.test` … `solicitant60@exemplu.test` |
 
