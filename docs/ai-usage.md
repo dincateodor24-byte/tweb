@@ -18,6 +18,8 @@ Probleme reale apărute în lucrul cu agentul, din care fiecare membru își poa
 
 | 2026-12-16 | M2, decizii (4b) | Tranzacții simple `sequelize.transaction()` pentru fiecare operație | Testul „două aprobări simultane” a dat 500 + 500 în loc de 200 + 409. Cauza (citită în `sequelize/lib/dialects/sqlite/connection-manager.js`): cu baza în memorie, Sequelize folosește o singură conexiune, deci două tranzacții simultane se suprapun („cannot start a transaction within a transaction”). Pe fișier, fiecare tranzacție are conexiunea ei, dar SQLite are un singur scriitor, deci ar apărea `SQLITE_BUSY`. | Coadă de scrieri în proces (`withTransaction` în `src/db.js`), prin care trec toate tranzacțiile și scrierile de audit. Plus `journal_mode = WAL` pe fișier și reîncercare la `SQLITE_BUSY`. Verificare: fără coadă pică toate cele 22 de teste din `requests-review.test.js` (inclusiv pentru că login-urile din pregătire rulează în paralel); fără condiția `WHERE status = ...` pică testul de concurență (s-ar salva 2 aprobări) |
 
+| 2026-12-16 | M2, atașamente (5a) | Descărcare cu `res.download(caleCompletă, nume)` | Două teste de descărcare dădeau 500 „NotFoundError”, deși fișierul exista. Cauza: folderul din teste e `.test-uploads`, iar modulul `send` folosit de Express ignoră implicit căile care conțin foldere care încep cu punct (fișiere „ascunse”) | `res.download(numeStocat, nume, { root: folderulDeÎncărcări })`. Regula se aplică acum doar numelui fișierului, iar `root` garantează în plus că o cale nu poate ieși din folder. Toate testele de descărcare trec |
+
 ## 3. Cazuri tehnice (câte unul per student)
 
 Fiecare caz respectă structura cerută: **cerință → ce a propus agentul → cum am inspectat → defect / limitare găsită → remediere → rezultat**.

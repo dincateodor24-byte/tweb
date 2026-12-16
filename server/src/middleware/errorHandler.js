@@ -18,6 +18,11 @@ export function errorHandler(err, req, res, next) {
       appError = new AppError(400, 'VALIDATION_ERROR', 'Corpul cererii nu este JSON valid');
     } else if (err.type === 'entity.too.large') {
       appError = new AppError(413, 'PAYLOAD_TOO_LARGE', 'Corpul cererii este prea mare');
+    } else if (err.name === 'MulterError' && err.code === 'LIMIT_FILE_SIZE') {
+      appError = new AppError(413, 'FILE_TOO_LARGE', 'Fișierul depășește mărimea maximă permisă');
+    } else if (err.name === 'MulterError') {
+      // de exemplu mai multe fișiere sau un câmp neașteptat
+      appError = new AppError(400, 'VALIDATION_ERROR', 'Încărcare invalidă: trimiteți un singur fișier în câmpul „file”');
     } else {
       console.error('[eroare neașteptată]', err);
       appError = new AppError(500, 'INTERNAL_ERROR', 'A apărut o eroare internă');

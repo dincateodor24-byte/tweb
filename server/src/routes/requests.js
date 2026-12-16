@@ -7,6 +7,7 @@ import { CATEGORIES, DECISION_TYPES } from '../domain/constants.js';
 import { validate } from '../middleware/validate.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import * as requestService from '../services/requestService.js';
+import { uploadSingleFile, handleUpload } from './attachments.js';
 
 const fields = {
   title: z.string().trim().min(5, 'Titlul trebuie să aibă minimum 5 caractere').max(150),
@@ -72,6 +73,9 @@ export function requestsRouter() {
   router.post('/:id/submit', validate(idParams, 'params'), async (req, res) => {
     res.json({ request: await requestService.submitRequest(req.user, req.valid.params.id, { ip: req.ip }) });
   });
+
+  // Rolul se verifică ÎNAINTE de a citi fișierul: nu primim fișiere de la cine oricum nu are voie.
+  router.post('/:id/attachments', requireRole('applicant'), validate(idParams, 'params'), uploadSingleFile, handleUpload);
 
   // requireRole pus ÎNAINTE de validare: un solicitant primește 403 fără să afle ceva despre evaluatori.
   router.post('/:id/assign', requireRole('admin'), validate(idParams, 'params'), validate(assignSchema), async (req, res) => {
