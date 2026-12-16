@@ -3,7 +3,8 @@
 // Regulile de business stau în services/requestService.js și domain/workflow.js.
 import { Router } from 'express';
 import { z } from 'zod';
-import { CATEGORIES, DECISION_TYPES } from '../domain/constants.js';
+import { CATEGORIES, DECISION_TYPES, STATUSES } from '../domain/constants.js';
+import { SORTABLE_FIELDS } from '../services/requestService.js';
 import { validate } from '../middleware/validate.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import * as requestService from '../services/requestService.js';
@@ -37,7 +38,25 @@ const replySchema = z.object({
   message: z.string().trim().min(5, 'Răspunsul trebuie să aibă minimum 5 caractere').max(2000),
 });
 
+// „draft,submitted” → ['draft', 'submitted'], apoi fiecare valoare trebuie să fie o stare reală.
+const statusList = z
+  .string()
+  .transform((s) =>
+    s
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.enum(STATUSES, { error: 'Stare inexistentă' })).min(1));
+
 const listQuery = z.object({
+  status: statusList.optional(),
+  category: z.enum(CATEGORIES, { error: 'Categorie inexistentă' }).optional(),
+  reviewerId: z.coerce.number().int().positive().optional(),
+  q: z.string().trim().min(1).max(100, 'Textul căutat poate avea maximum 100 de caractere').optional(),
+  // LISTA ALBĂ: se poate sorta doar după aceste câmpuri. Orice altceva → 400.
+  sort: z.enum(SORTABLE_FIELDS, { error: `Sortare permisă doar după: ${SORTABLE_FIELDS.join(', ')}` }).default('createdAt'),
+  order: z.enum(['asc', 'desc'], { error: 'order poate fi asc sau desc' }).default('desc'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

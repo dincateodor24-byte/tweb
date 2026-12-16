@@ -1,5 +1,6 @@
 // Regulile de business pentru cereri.
 // Fiecare operație care schimbă ceva rulează într-o TRANZACȚIE împreună cu auditul ei (invariantul I3).
+import { Op } from 'sequelize';
 import { sequelize, models } from '../models/index.js';
 import { withTransaction } from '../db.js';
 import { checkTransition, canEdit, allowedActions } from '../domain/workflow.js';
@@ -86,23 +87,59 @@ export async function getTimeline(user, id, { ip } = {}) {
   return buildTimeline(request, user);
 }
 
-export async function listRequests(user, { page = 1, pageSize = 20 } = {}) {
+// Lista albă pentru sortare (folosită și de validarea din rută).
+export const SORTABLE_FIELDS = Object.freeze(['createdAt', 'updatedAt', 'submittedAt', 'title', 'status']);
+
+/**
+ * Lista de cereri cu filtre, căutare, sortare și paginare.
+ * Regula de acces (requestScope) se combină cu filtrele prin ȘI, deci filtrele pot doar
+ * restrânge rezultatele, niciodată lărgi.
+ */
+export async function listRequests(
+  user,
+  { status, category, reviewerId, q, sort = 'createdAt', order = 'desc', page = 1, pageSize = 20 } = {},
+) {
+  if (reviewerId && user.role !== 'admin') {
+    throw forbidden('Doar administratorii pot filtra după evaluator');
+  }
+  if (!SORTABLE_FIELDS.includes(sort)) throw badRequest('Câmp de sortare nepermis');
+
+  const filters = [];
+  if (status?.length) filters.push({ status: { [Op.in]: status } });
+  if (category) filters.push({ category });
+  if (reviewerId) filters.push({ reviewerId });
+  if (q) {
+    // instr(lower(title), lower(q)) > 0 caută textul EXACT: „%” și „_” nu sunt șabloane, ca la LIKE.
+    // Valoarea q ajunge în SQL ca parametru, nu lipită în text.
+    filters.push(
+      sequelize.where(sequelize.fn('instr', sequelize.fn('lower', sequelize.col('Request.title')), q.toLowerCase()), Op.gt, 0),
+    );
+  }
+
+  const direction = order === 'asc' ? 'ASC' : 'DESC';
   const { rows, count } = await Request.findAndCountAll({
-    where: requestScope(user),
+    where: { [Op.and]: [requestScope(user), ...filters] },
     include: [
       { model: User, as: 'applicant', attributes: PERSON },
       { model: User, as: 'reviewer', attributes: PERSON },
     ],
-    order: [['createdAt', 'DESC'], ['id', 'DESC']],
+    // id ca al doilea criteriu: ordinea rămâne stabilă între pagini când două cereri au aceeași valoare.
+    order: [
+      [sort, direction],
+      ['id', direction],
+    ],
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });
+
   return {
     items: rows.map((r) => toDto(r, user)),
     page,
     pageSize,
     total: count,
     totalPages: Math.ceil(count / pageSize),
+    sort,
+    order,
   };
 }
 

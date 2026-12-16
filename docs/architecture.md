@@ -98,6 +98,24 @@ Toate răspunsurile sunt JSON. Prefixul e `/api`.
 | GET | `/reports/summary` | admin | totaluri pe stare/categorie, încărcare pe evaluator, timp mediu de decizie |
 | GET | `/users` | admin | listă de utilizatori (`?role=reviewer`), fără hash-uri de parole |
 
+### Lista de cereri: filtre, căutare, sortare, paginare
+
+`GET /api/requests?status=submitted,in_review&category=bursa_sociala&q=erasmus&sort=title&order=asc&page=1&pageSize=20`
+
+| Parametru | Valori | Observații |
+|---|---|---|
+| `status` | una sau mai multe stări, separate prin virgulă | o stare inexistentă dă 400 |
+| `category` | o categorie | |
+| `reviewerId` | id de evaluator | **doar admin**; ceilalți primesc 403 |
+| `q` | text, maximum 100 de caractere | caută în titlu cu `instr(lower(title), lower(q))`, deci `%` și `_` sunt text, nu șabloane |
+| `sort` | `createdAt`, `updatedAt`, `submittedAt`, `title`, `status` | **listă albă**; orice alt câmp dă 400 |
+| `order` | `asc` / `desc` (implicit `desc`) | |
+| `page`, `pageSize` | `page ≥ 1`, `1 ≤ pageSize ≤ 100` (implicit 20) | răspunsul conține `total` și `totalPages` |
+
+Filtrele se combină cu regula de acces prin **ȘI** (`requestScope(user) AND filtre`), deci pot doar restrânge rezultatele. La valori egale se sortează și după `id`, ca paginile să nu se suprapună.
+
+**Limite:** `lower()` din SQLite transformă doar literele ASCII (căutarea „ȘCOALĂ” nu găsește „școală”), iar sortarea după titlu e binară (titlurile care încep cu diacritice ajung la final). Paginarea folosește `OFFSET`, suficient pentru câteva sute de cereri.
+
 ### Format de eroare (identic peste tot)
 
 ```json
