@@ -1,0 +1,210 @@
+// Regulile de business pentru cereri.
+// Fiecare operație care schimbă ceva rulează într-o TRANZACȚIE împreună cu auditul ei (invariantul I3).
+import { sequelize, models } from '../models/index.js';
+import { checkTransition, canEdit, allowedActions } from '../domain/workflow.js';
+import { forbidden, notFound, conflict, badRequest } from '../errors.js';
+import { recordAudit } from './auditService.js';
+import { requestScope, findVisibleRequest } from './access.js';
+
+const { Request, User, Decision, ClarificationReply, Attachment } = models;
+
+// Câmpurile pe care solicitantul le poate scrie. Orice altceva (status, applicantId...) e ignorat.
+const EDITABLE_FIELDS = ['title', 'category', 'description'];
+
+const PERSON = ['id', 'fullName', 'email', 'role'];
+
+// Ce se încarcă împreună cu o cerere la afișarea detaliilor
+const DETAIL_INCLUDE = [
+  { model: User, as: 'applicant', attributes: PERSON },
+  { model: User, as: 'reviewer', attributes: PERSON },
+  { model: Decision, as: 'decisions', include: [{ model: User, as: 'reviewer', attributes: PERSON }] },
+  { model: ClarificationReply, as: 'replies', include: [{ model: User, as: 'author', attributes: PERSON }] },
+  { model: Attachment, as: 'attachments', attributes: ['id', 'originalName', 'mimeType', 'sizeBytes', 'createdAt'] },
+];
+
+// Codurile mașinii de stări → erori HTTP
+function transitionError(result) {
+  switch (result.code) {
+    case 'FORBIDDEN':
+      return forbidden(result.message);
+    case 'NOT_FOUND':
+      return notFound('Cererea nu există');
+    case 'INVALID_TRANSITION':
+      return conflict(result.message, 'INVALID_TRANSITION');
+    default:
+      return badRequest(result.message);
+  }
+}
+
+/** Transformă o cerere în răspunsul API, cu acțiunile posibile pentru utilizatorul curent. */
+export function toDto(request, user) {
+  const plain = request.get({ plain: true });
+  const sortByDate = (list = []) => [...list].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  return {
+    ...plain,
+    ...(plain.decisions && { decisions: sortByDate(plain.decisions) }),
+    ...(plain.replies && { replies: sortByDate(plain.replies) }),
+    allowedActions: allowedActions(user, plain),
+    canEdit: canEdit(user, plain),
+  };
+}
+
+export async function createDraft(user, data, { ip, now = new Date() } = {}) {
+  return sequelize.transaction(async (transaction) => {
+    const fields = Object.fromEntries(EDITABLE_FIELDS.filter((f) => f in data).map((f) => [f, data[f]]));
+    const request = await Request.create(
+      { ...fields, applicantId: user.id, status: 'draft', createdAt: now, updatedAt: now },
+      { transaction },
+    );
+    await recordAudit(
+      {
+        actor: user,
+        action: 'request.create',
+        targetType: 'request',
+        targetId: request.id,
+        toStatus: 'draft',
+        outcome: 'success',
+        details: { title: request.title, category: request.category },
+        ip,
+        at: now,
+      },
+      { transaction },
+    );
+    return request;
+  });
+}
+
+export async function getRequest(user, id, { ip } = {}) {
+  const request = await findVisibleRequest(user, id, { ip, include: DETAIL_INCLUDE });
+  return toDto(request, user);
+}
+
+export async function listRequests(user, { page = 1, pageSize = 20 } = {}) {
+  const { rows, count } = await Request.findAndCountAll({
+    where: requestScope(user),
+    include: [
+      { model: User, as: 'applicant', attributes: PERSON },
+      { model: User, as: 'reviewer', attributes: PERSON },
+    ],
+    order: [['createdAt', 'DESC'], ['id', 'DESC']],
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  });
+  return {
+    items: rows.map((r) => toDto(r, user)),
+    page,
+    pageSize,
+    total: count,
+    totalPages: Math.ceil(count / pageSize),
+  };
+}
+
+export async function updateRequest(user, id, data, { ip, now = new Date() } = {}) {
+  const request = await findVisibleRequest(user, id, { ip });
+
+  if (user.role !== 'applicant') throw forbidden('Doar solicitantul își poate edita cererea');
+  if (!canEdit(user, request)) {
+    throw conflict(`Cererea nu mai poate fi editată în starea ${request.status}`, 'INVALID_TRANSITION');
+  }
+
+  const changes = Object.fromEntries(EDITABLE_FIELDS.filter((f) => f in data).map((f) => [f, data[f]]));
+
+  await sequelize.transaction(async (transaction) => {
+    // Actualizare CONDIȚIONATĂ: reușește doar dacă starea nu s-a schimbat între timp.
+    const [affected] = await Request.update(
+      { ...changes, version: sequelize.literal('version + 1'), updatedAt: now },
+      { where: { id, status: request.status }, transaction },
+    );
+    if (affected === 0) throw conflict('Cererea a fost modificată între timp', 'INVALID_TRANSITION');
+
+    await recordAudit(
+      {
+        actor: user,
+        action: 'request.update',
+        targetType: 'request',
+        targetId: id,
+        fromStatus: request.status,
+        toStatus: request.status,
+        outcome: 'success',
+        // Notăm CE câmpuri s-au schimbat (valorile vechi și noi pot fi lungi).
+        details: { fields: Object.keys(changes) },
+        ip,
+        at: now,
+      },
+      { transaction },
+    );
+  });
+
+  return getRequest(user, id, { ip });
+}
+
+/**
+ * „Plicul” comun pentru toate schimbările de stare:
+ *   1. găsește cererea (doar dacă ai voie s-o vezi, altfel 404)
+ *   2. întreabă mașina de stări dacă acțiunea e permisă (altfel 403 / 404 / 409 + audit „denied”)
+ *   3. într-o tranzacție: actualizare condiționată + pași suplimentari + audit
+ *
+ * @param {object} p
+ * @param {object} p.user
+ * @param {number} p.id
+ * @param {string} p.action            numele din domain/workflow.js
+ * @param {object} [p.changes]         câmpuri suplimentare de actualizat pe cerere
+ * @param {Function} [p.extra]         async (transaction, request) => void, pași în aceeași tranzacție
+ * @param {object} [p.details]         detalii pentru audit
+ * @param {string} [p.ip]
+ * @param {Date} [p.now]
+ */
+export async function applyTransition({ user, id, action, changes = {}, extra, details, ip, now = new Date() }) {
+  const request = await findVisibleRequest(user, id, { ip });
+  const check = checkTransition({ action, user, request });
+
+  if (!check.ok) {
+    await recordAudit({
+      actor: user,
+      action: `request.${action}`,
+      targetType: 'request',
+      targetId: id,
+      fromStatus: request.status,
+      outcome: 'denied',
+      details: { code: check.code },
+      ip,
+      at: now,
+    });
+    throw transitionError(check);
+  }
+
+  await sequelize.transaction(async (transaction) => {
+    const [affected] = await Request.update(
+      { ...changes, status: check.to, version: sequelize.literal('version + 1'), updatedAt: now },
+      // WHERE status = starea citită: dacă între timp altă cerere a schimbat-o, nu se modifică nimic.
+      { where: { id, status: check.from }, transaction },
+    );
+    if (affected === 0) {
+      throw conflict('Cererea a fost modificată între timp; reîncărcați și încercați din nou', 'INVALID_TRANSITION');
+    }
+
+    if (extra) await extra(transaction, request);
+
+    await recordAudit(
+      {
+        actor: user,
+        action: `request.${action}`,
+        targetType: 'request',
+        targetId: id,
+        fromStatus: check.from,
+        toStatus: check.to,
+        outcome: 'success',
+        details,
+        ip,
+        at: now,
+      },
+      { transaction },
+    );
+  });
+
+  return getRequest(user, id, { ip });
+}
+
+export async function submitRequest(user, id, { ip, now = new Date() } = {}) {
+  return applyTransition({ user, id, action: 'submit', changes: { submittedAt: now }, ip, now });
+}

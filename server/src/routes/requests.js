@@ -1,0 +1,59 @@
+// Rutele pentru cereri: /api/requests/...
+// Rutele sunt „subțiri”: validează datele, apelează serviciul, trimit răspunsul.
+// Regulile de business stau în services/requestService.js și domain/workflow.js.
+import { Router } from 'express';
+import { z } from 'zod';
+import { CATEGORIES } from '../domain/constants.js';
+import { validate } from '../middleware/validate.js';
+import { authenticate, requireRole } from '../middleware/auth.js';
+import * as requestService from '../services/requestService.js';
+
+const fields = {
+  title: z.string().trim().min(5, 'Titlul trebuie să aibă minimum 5 caractere').max(150),
+  category: z.enum(CATEGORIES, { error: 'Categorie invalidă' }),
+  description: z.string().trim().min(20, 'Descrierea trebuie să aibă minimum 20 de caractere').max(5000),
+};
+
+const createSchema = z.object(fields);
+
+// La editare, toate câmpurile sunt opționale, dar măcar unul trebuie trimis.
+const updateSchema = z
+  .object({ title: fields.title.optional(), category: fields.category.optional(), description: fields.description.optional() })
+  .refine((data) => Object.keys(data).length > 0, { message: 'Trimiteți cel puțin un câmp de modificat' });
+
+const idParams = z.object({ id: z.coerce.number().int().positive('Id invalid') });
+
+const listQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export function requestsRouter() {
+  const router = Router();
+  // Toate rutele de cereri cer login.
+  router.use(authenticate);
+
+  router.get('/', validate(listQuery, 'query'), async (req, res) => {
+    res.json(await requestService.listRequests(req.user, req.valid.query));
+  });
+
+  router.post('/', requireRole('applicant'), validate(createSchema), async (req, res) => {
+    const created = await requestService.createDraft(req.user, req.valid.body, { ip: req.ip });
+    res.status(201).json({ request: await requestService.getRequest(req.user, created.id, { ip: req.ip }) });
+  });
+
+  router.get('/:id', validate(idParams, 'params'), async (req, res) => {
+    res.json({ request: await requestService.getRequest(req.user, req.valid.params.id, { ip: req.ip }) });
+  });
+
+  router.patch('/:id', validate(idParams, 'params'), validate(updateSchema), async (req, res) => {
+    const updated = await requestService.updateRequest(req.user, req.valid.params.id, req.valid.body, { ip: req.ip });
+    res.json({ request: updated });
+  });
+
+  router.post('/:id/submit', validate(idParams, 'params'), async (req, res) => {
+    res.json({ request: await requestService.submitRequest(req.user, req.valid.params.id, { ip: req.ip }) });
+  });
+
+  return router;
+}
