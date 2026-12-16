@@ -1,0 +1,13 @@
+node_modules/
+.env
+*.sqlite
+*.sqlite-journal
+server/data/
+server/uploads/
+server/.test-uploads/
+coverage/
+dist/
+.DS_Store
+*.log
+load/results/
+zap/reports/*.tmp
