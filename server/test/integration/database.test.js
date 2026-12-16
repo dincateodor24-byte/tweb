@@ -9,6 +9,17 @@ const { User, Request, Decision, ClarificationReply, AuditLog, Notification } = 
 // Rulează SQL „brut”, ocolind complet modelele Sequelize și validările lor.
 const raw = (sql, replacements = []) => sequelize.query(sql, { replacements });
 
+// Sequelize „împachetează” erorile SQLite: la suprafață scrie doar „Validation error”,
+// iar mesajul real al triggerului stă în error.original. Verificăm mesajul real.
+async function expectDbRejects(promise, pattern) {
+  const error = await promise.then(
+    () => null,
+    (e) => e,
+  );
+  expect(error, 'operația trebuia refuzată de baza de date').not.toBeNull();
+  expect(error.original?.message ?? error.message).toMatch(pattern);
+}
+
 async function createUser(overrides = {}) {
   return User.create({
     email: `user${Math.random().toString(36).slice(2)}@exemplu.test`,
@@ -64,30 +75,24 @@ describe('Utilizatori', () => {
   });
 
   it('baza de date refuză un rol inexistent, chiar prin SQL direct', async () => {
-    await expect(
-      raw(
+    await expectDbRejects(raw(
         "INSERT INTO users (email, passwordHash, fullName, role, createdAt, updatedAt) VALUES ('x@exemplu.test', 'h', 'X', 'superadmin', datetime('now'), datetime('now'))",
-      ),
-    ).rejects.toThrow(/rol invalid/);
+      ), /rol invalid/);
   });
 });
 
 describe('Cereri', () => {
   it('baza de date refuză o stare inexistentă, chiar prin SQL direct', async () => {
     const req = await createRequest(await createUser());
-    await expect(raw("UPDATE requests SET status = 'aprobat_de_mine' WHERE id = ?", [req.id])).rejects.toThrow(
-      /stare invalida/,
-    );
+    await expectDbRejects(raw("UPDATE requests SET status = 'aprobat_de_mine' WHERE id = ?", [req.id]), /stare invalida/);
   });
 
   it('baza de date refuză o categorie inexistentă', async () => {
     const user = await createUser();
-    await expect(
-      raw(
+    await expectDbRejects(raw(
         "INSERT INTO requests (applicantId, title, category, description, status, version, createdAt, updatedAt) VALUES (?, 'Titlu valid', 'vacanta', 'Descriere suficient de lunga aici.', 'draft', 0, datetime('now'), datetime('now'))",
         [user.id],
-      ),
-    ).rejects.toThrow(/categorie invalida/);
+      ), /categorie invalida/);
   });
 
   it('nu se poate crea o cerere pentru un solicitant care nu există (cheie străină)', async () => {
@@ -97,7 +102,7 @@ describe('Cereri', () => {
   it('nu se poate șterge un utilizator care are cereri (ON DELETE RESTRICT)', async () => {
     const user = await createUser();
     await createRequest(user);
-    await expect(raw('DELETE FROM users WHERE id = ?', [user.id])).rejects.toThrow();
+    await expectDbRejects(raw('DELETE FROM users WHERE id = ?', [user.id]), /FOREIGN KEY constraint failed/);
   });
 });
 
@@ -125,14 +130,12 @@ describe('Decizii (invariantul I2: nu pot fi șterse sau modificate)', () => {
 
   it('UPDATE pe decisions e refuzat de baza de date', async () => {
     const d = await createDecision();
-    await expect(raw("UPDATE decisions SET reason = 'Motiv schimbat ulterior' WHERE id = ?", [d.id])).rejects.toThrow(
-      /append-only/,
-    );
+    await expectDbRejects(raw("UPDATE decisions SET reason = 'Motiv schimbat ulterior' WHERE id = ?", [d.id]), /append-only/);
   });
 
   it('DELETE pe decisions e refuzat de baza de date', async () => {
     const d = await createDecision();
-    await expect(raw('DELETE FROM decisions WHERE id = ?', [d.id])).rejects.toThrow(/append-only/);
+    await expectDbRejects(raw('DELETE FROM decisions WHERE id = ?', [d.id]), /append-only/);
     expect(await Decision.count()).toBe(1);
   });
 
@@ -152,10 +155,8 @@ describe('Răspunsuri la clarificări (append-only)', () => {
       authorId: applicant.id,
       message: 'Am atașat adeverința cerută.',
     });
-    await expect(raw("UPDATE clarification_replies SET message = 'altceva' WHERE id = ?", [reply.id])).rejects.toThrow(
-      /append-only/,
-    );
-    await expect(raw('DELETE FROM clarification_replies WHERE id = ?', [reply.id])).rejects.toThrow(/append-only/);
+    await expectDbRejects(raw("UPDATE clarification_replies SET message = 'altceva' WHERE id = ?", [reply.id]), /append-only/);
+    await expectDbRejects(raw('DELETE FROM clarification_replies WHERE id = ?', [reply.id]), /append-only/);
   });
 });
 
@@ -185,14 +186,12 @@ describe('Jurnalul de audit (invariantul I4: imutabil)', () => {
 
   it('UPDATE pe audit_logs e refuzat de baza de date', async () => {
     const entry = await createAudit();
-    await expect(raw("UPDATE audit_logs SET outcome = 'denied' WHERE id = ?", [entry.id])).rejects.toThrow(
-      /append-only/,
-    );
+    await expectDbRejects(raw("UPDATE audit_logs SET outcome = 'denied' WHERE id = ?", [entry.id]), /append-only/);
   });
 
   it('DELETE pe audit_logs e refuzat de baza de date', async () => {
     const entry = await createAudit();
-    await expect(raw('DELETE FROM audit_logs WHERE id = ?', [entry.id])).rejects.toThrow(/append-only/);
+    await expectDbRejects(raw('DELETE FROM audit_logs WHERE id = ?', [entry.id]), /append-only/);
     expect(await AuditLog.count()).toBe(1);
   });
 
