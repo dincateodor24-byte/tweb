@@ -127,6 +127,10 @@ describe('GET /api/reports/summary', () => {
     expect(res.status).toBe(200);
     expect(res.body.totals.all).toBe(0);
     expect(res.body.generatedAt).toBeTruthy();
+    // fiecare stare și categorie apare cu 0, ca interfața să nu primească chei lipsă
+    expect(res.body.totals.byStatus).toEqual(Object.fromEntries(STATUSES.map((s) => [s, 0])));
+    expect(res.body.totals.byCategory).toEqual(Object.fromEntries(CATEGORIES.map((c) => [c, 0])));
+    expect(res.body.pendingAssignment).toBe(0);
   });
 
   it('doar adminul vede rapoartele (solicitant / evaluator → 403, fără login → 401)', async () => {

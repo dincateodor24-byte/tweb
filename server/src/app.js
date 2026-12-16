@@ -11,6 +11,7 @@ import { authRouter } from './routes/auth.js';
 import { requestsRouter } from './routes/requests.js';
 import { auditRouter } from './routes/audit.js';
 import { attachmentsRouter } from './routes/attachments.js';
+import { reportsRouter, usersRouter } from './routes/admin.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export function createApp({ loginLimit } = {}) {
@@ -33,6 +34,8 @@ export function createApp({ loginLimit } = {}) {
   app.use('/api/requests', requestsRouter());
   app.use('/api/audit', auditRouter());
   app.use('/api/attachments', attachmentsRouter());
+  app.use('/api/reports', reportsRouter());
+  app.use('/api/users', usersRouter());
 
   // Orice altă adresă /api → 404 în formatul standard
   app.use('/api', notFoundHandler);
