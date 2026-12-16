@@ -14,7 +14,8 @@
     "seed": "node src/seed/seed.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "mail:test": "node scripts/mail-test.js"
   },
   "license": "UNLICENSED",
   "dependencies": {

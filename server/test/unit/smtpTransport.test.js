@@ -113,6 +113,19 @@ describe('createSmtpTransport', () => {
     const err = await createSmtpTransport({ ...SMTP, createTransport }).send(msg).catch((e) => e);
     expect(err.message).not.toContain(SMTP.pass);
   });
+
+  it('nici la alte erori (rețea, 5xx) parola nu ajunge în mesaj (și deci nici în baza de date)', async () => {
+    for (const fail of [
+      smtpError({ code: 'ESOCKET', message: `socket closed, auth=${SMTP.pass}` }),
+      smtpError({ responseCode: 554, message: `rejected ${SMTP.pass}` }),
+      smtpError({ responseCode: 451, message: `try later ${SMTP.pass}` }),
+    ]) {
+      const { createTransport } = fakeMailer({ fail });
+      const err = await createSmtpTransport({ ...SMTP, createTransport }).send(msg).catch((e) => e);
+      expect(err.message).not.toContain(SMTP.pass);
+      expect(err.message).toContain('***');
+    }
+  });
 });
 
 describe('Alegerea transportului și verificarea setărilor', () => {

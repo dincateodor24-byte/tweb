@@ -63,6 +63,31 @@ npm run dev:server     # API                         → http://localhost:3000/a
 npm run dev:client     # interfața                   → http://localhost:5173
 ```
 
+## Email real (Gmail)
+
+Implicit, emailurile merg la serviciul **simulat** (`npm run dev:notifier`), care le ține în memorie (`GET http://localhost:4100/messages`). Testele și CI folosesc **întotdeauna** simulatorul.
+
+Pentru emailuri **reale** prin Gmail (gratuit, aproximativ 500 pe zi):
+
+1. Pe contul Google al proiectului (recomandat un cont separat, nu cel personal): **Securitate → Verificare în doi pași**, activată.
+2. Tot acolo, **Parole pentru aplicații**: creați una (de exemplu „tweb”) și copiați cele 16 litere.
+3. În `server/.env` (fișierul care **nu** intră în Git) completați:
+   ```
+   NOTIFIER_MODE=smtp
+   SMTP_USER=adresa-proiectului@gmail.com
+   SMTP_PASS=cele16literefarapauze
+   MAIL_REDIRECT_TO=adresa-unde-vreti-sa-primiti-emailurile@gmail.com
+   ```
+4. Verificați setările:
+   ```
+   npm run mail:test
+   ```
+   Trebuie să primiți un email „Test: aprobări administrative” (uitați-vă și în Spam).
+
+**De ce `MAIL_REDIRECT_TO`:** conturile din seed au adrese `@exemplu.test`, care nu există. Toate emailurile reale merg la această singură adresă, iar destinatarul original apare pe primul rând al emailului.
+
+Dacă `NOTIFIER_MODE=smtp` și lipsește una dintre setări, serverul refuză să pornească și spune ce lipsește, fără să afișeze valorile.
+
 ## Teste și coverage
 
 ```bash

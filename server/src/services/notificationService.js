@@ -8,6 +8,7 @@
 //      ca un serviciu de email lent să nu blocheze restul aplicației.
 //   3. Rezultatul se notează în rând: sent sau failed (+ ultima eroare). Starea cererii
 //      nu se anulează niciodată din cauza emailului.
+import nodemailer from 'nodemailer';
 import { config } from '../config.js';
 import { models } from '../models/index.js';
 import { withTransaction } from '../db.js';
@@ -181,8 +182,75 @@ export function createHttpTransport({ url = config.notifierUrl, timeoutMs = conf
   };
 }
 
+// ---------------------------------------------------------------------------
+// 2b. Transportul real: SMTP (Gmail), prin nodemailer
+// ---------------------------------------------------------------------------
+
+/** Ce erori SMTP merită reîncercate. */
+function classifySmtpError(err, pass) {
+  const code = err.code;
+  const smtp = Number(err.responseCode) || 0;
+  const hide = (text) => (pass ? String(text).split(pass).join('***') : String(text));
+
+  if (code === 'EAUTH' || smtp === 535 || smtp === 534) {
+    return new TransportError(
+      `autentificare SMTP eșuată (${smtp || code}): verificați SMTP_USER și parola de aplicație`,
+      { retryable: false },
+    );
+  }
+  // 4xx = temporar (server ocupat, prea multe mesaje), 5xx = definitiv (adresă respinsă etc.)
+  if (smtp >= 400 && smtp < 500) return new TransportError(hide(`SMTP ${smtp}: ${err.message}`), { retryable: true });
+  if (smtp >= 500) return new TransportError(hide(`SMTP ${smtp}: ${err.message}`), { retryable: false });
+  // probleme de rețea: conexiune căzută, timeout, DNS
+  return new TransportError(hide(`SMTP ${code ?? 'eroare'}: ${err.message}`), { retryable: true });
+}
+
+export function createSmtpTransport({
+  host,
+  port,
+  secure,
+  user,
+  pass,
+  from,
+  redirectTo,
+  timeoutMs = 10000,
+  createTransport = nodemailer.createTransport,
+} = config.smtp) {
+  const mailer = createTransport({
+    host,
+    port,
+    secure,
+    auth: { user, pass },
+    connectionTimeout: timeoutMs,
+    greetingTimeout: timeoutMs,
+    socketTimeout: timeoutMs,
+  });
+  const domain = (String(from).match(/@([^>\s]+)/) ?? [])[1] ?? 'aprobari.local';
+
+  return {
+    name: 'smtp',
+    async send({ id, to, subject, body }) {
+      // Conturile de test au adrese care nu există: le trimitem pe toate la o singură adresă reală.
+      const text = redirectTo ? `[Destinatar original: ${to}]\n\n${body}` : body;
+      try {
+        return await mailer.sendMail({
+          from,
+          to: redirectTo || to,
+          subject,
+          text,
+          // Message-ID stabil: același email reîncercat are același identificator.
+          // (SMTP NU garantează că nu se dublează; vezi limitele din docs/architecture.md.)
+          messageId: `<notification-${id}@${domain}>`,
+        });
+      } catch (err) {
+        throw classifySmtpError(err, pass);
+      }
+    },
+  };
+}
+
 export function createDefaultTransport() {
-  return createHttpTransport();
+  return config.notifierMode === 'smtp' ? createSmtpTransport(config.smtp) : createHttpTransport();
 }
 
 // ---------------------------------------------------------------------------

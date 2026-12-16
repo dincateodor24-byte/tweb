@@ -1,6 +1,6 @@
 // Rutele de autentificare: /api/auth/...
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { authenticate, sessionCookieOptions, SESSION_COOKIE } from '../middleware/auth.js';

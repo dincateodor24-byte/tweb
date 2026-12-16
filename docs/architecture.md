@@ -184,7 +184,9 @@ Moduri de eroare simulate (`NOTIFIER_FAILURE_MODE` sau `POST /admin/failure-mode
 
 **Ce se reîncearcă:** 5xx, 408, 429, timeout și serviciu oprit. **Nu** se reîncearcă: celelalte 4xx (de exemplu 400), pentru că nu se repară singure.
 
-**Limite cunoscute:** trimiterea pornește în fundal, în același proces. Dacă serverul se oprește între commit și trimitere, rândul rămâne `pending` și nu există încă un proces care să-l reia (variantă pentru M3: o comandă care retrimite rândurile `pending` mai vechi de câteva minute).
+**Transportul real (SMTP, Gmail).** Cu `NOTIFIER_MODE=smtp`, același outbox trimite prin `nodemailer` (`createSmtpTransport`). Toate emailurile merg la `MAIL_REDIRECT_TO`, cu destinatarul original pe primul rând. Erori: 535/534 (autentificare) și 5xx (adresă respinsă) sunt definitive; 4xx, timeout și conexiune căzută se reîncearcă. Parola nu apare niciodată în `lastError` sau în mesajele de pornire.
+
+**Limite cunoscute:** SMTP **nu** are cheie de idempotență: dacă Gmail primește emailul, dar răspunsul se pierde (timeout), reîncercarea poate trimite emailul a doua oară. `Message-ID`-ul e stabil (`notification-<id>`), dar nu garantează că nu se dublează. Simulatorul, cu `Idempotency-Key`, nu are această problemă. Trimiterea pornește în fundal, în același proces. Dacă serverul se oprește între commit și trimitere, rândul rămâne `pending` și nu există încă un proces care să-l reia (variantă pentru M3: o comandă care retrimite rândurile `pending` mai vechi de câteva minute).
 
 ## 7. Structura repo-ului
 

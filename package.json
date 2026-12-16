@@ -12,7 +12,8 @@
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
     "dev:notifier": "npm start --prefix notifier",
-    "build": "npm run build --prefix client"
+    "build": "npm run build --prefix client",
+    "mail:test": "npm run mail:test --prefix server"
   },
   "license": "UNLICENSED"
 }
