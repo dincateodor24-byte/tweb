@@ -69,6 +69,23 @@ npm run dev:server     # API                         → http://localhost:3000/a
 npm run dev:client     # interfața                   → http://localhost:5173
 ```
 
+## Demonstrație M2 (fără interfață)
+
+M2 se demonstrează prin teste și prin API. Interfața completă vine în M3.
+
+```bash
+npm run seed           # 240 de cereri, 911 intrări de audit
+npm run dev:server     # într-un terminal
+npm run demo:aud       # în alt terminal
+```
+
+`demo:aud` face login ca `admin1`, alege o cerere aprobată cu re-repartizare și clarificări și afișează:
+- **cronologia** ei (cine, ce, când, din ce stare în ce stare);
+- starea refăcută doar din jurnal, comparată cu starea din tabel (`Consistent: DA`);
+- un solicitant străin care încearcă să o citească, **404**, și încercarea lui găsită în jurnal (`access.denied`, cu IP).
+
+Testele pachetelor: `npm test` (toate) sau comenzile din `docs/packages/AUD.md`.
+
 ## Email real (Gmail)
 
 Implicit, emailurile merg la serviciul **simulat** (`npm run dev:notifier`), care le ține în memorie (`GET http://localhost:4100/messages`). Testele și CI folosesc **întotdeauna** simulatorul.
@@ -131,5 +148,7 @@ Se adaugă în M3 (`load/`, `zap/`). Vezi `docs/capacity.md` și `docs/packages/
 | Etapă | Stare |
 |---|---|
 | M1: analiză, design, schelet | gata |
-| M2: backend, teste, primul pachet | în lucru |
+| M2: backend, teste, primul pachet (AUD) | gata: 262 de teste, coverage 96% / 89%, seed, email simulat + Gmail |
 | M3: SPA, E2E, ZAP, încărcare | planificat |
+
+Rezultatele detaliate: `docs/testing.md` (teste, coverage, lacune), `docs/packages/AUD.md`, `docs/packages/SEC.md`.

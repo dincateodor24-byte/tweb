@@ -77,11 +77,38 @@ npx vitest run test/integration/audit-timeline.test.js test/integration/database
 | `nu există nicio rută care să modifice…` | imutabilitatea prin API |
 | `solicitantul și evaluatorul primesc 403…`, `citirea jurnalului e și ea auditată` | accesul la jurnal |
 
-**2. Manual, pe datele seed:** se completează după pasul de seed (cu `curl` sau din interfață în M3).
+**2. Manual, pe datele seed, prin API:**
+
+```bash
+npm run seed
+npm run dev:server     # terminal separat
+npm run demo:aud
+```
+
+Exemplu de rezultat (cererea #7 din seed):
+
+```
+21.09.2026, 08:11  request.create                   Duta Vladimir            — → draft
+22.09.2026, 03:21  request.submit                   Duta Vladimir            draft → submitted
+23.09.2026, 12:01  request.assign                   Frusina Blaga            submitted → in_review
+23.09.2026, 19:01  request.reassign                 Frusina Blaga            in_review → in_review
+24.09.2026, 01:59  request.request_clarification    Dna Coralia David        in_review → clarification_requested
+24.09.2026, 07:23  request.respond_clarification    Duta Vladimir            clarification_requested → in_review
+25.09.2026, 07:03  request.approve                  Dna Coralia David        in_review → approved
+
+Starea din tabel:          approved
+Starea refăcută din jurnal: approved
+Consistent:                 DA
+
+=== solicitant1@exemplu.test încearcă GET /api/requests/7 → 404 ===
+În jurnal: 17.12.2026, 17:19  access.denied  de Amalia Zaharia (IP ::1)
+```
+
+Toate cele 240 de cereri din seed au cronologia consistentă (verificat automat în `seed.test.js`).
 
 ## Rezultate
 
-- Toate testele de mai sus trec (M2: 166 de teste în total).
+- Toate testele de mai sus trec (la finalul M2: 262 de teste în total).
 - **Probe de verificare** (am stricat intenționat codul și am urmărit că testele pică):
   - auditul scris în afara tranzacției: pică testul de rollback;
   - `consistent` forțat la `true`: pică testul de detectare;
