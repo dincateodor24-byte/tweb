@@ -56,4 +56,49 @@ npm run coverage    # teste + raport coverage (server/coverage/index.html)
 
 ## 5. Rezultate și lacune
 
-_Se completează după fiecare predare (vezi mai jos)._
+### M2 (17 decembrie 2026)
+
+Comandă: `npm run coverage` (din rădăcina repo-ului). Rulează și în GitHub Actions la fiecare push.
+
+**262 de teste, toate trec** (aproximativ 45 de secunde pe un laptop obișnuit).
+
+| Fișier | Teste | Ce acoperă |
+|---|---|---|
+| `unit/workflow.test.js` | 47 | fiecare tranziție, rol, relație și stare finală din mașina de stări |
+| `unit/middleware.test.js` | 6 | validare, formatul erorilor, 500 fără detalii interne |
+| `unit/smtpTransport.test.js` | 13 | Gmail SMTP cu un „poștaș fals”: redirecționare, clasificarea erorilor, parola ascunsă, modul forțat `simulated` în teste |
+| `integration/database.test.js` | 18 | constrângeri, triggere append-only, valori permise chiar prin SQL direct |
+| `integration/auth.test.js` | 23 | înregistrare, login, cookie, token falsificat / expirat, 429, antete |
+| `integration/requests-applicant.test.js` | 27 | fluxul F1, IDOR, mass assignment, rollback audit |
+| `integration/requests-review.test.js` | 22 | repartizare, decizii, clarificări, concurență (două aprobări simultane) |
+| `integration/audit-timeline.test.js` | 17 | cronologie, consistență, jurnal doar pentru admin |
+| `integration/requests-list.test.js` | 22 | filtre, căutare, sortare cu listă albă, paginare, filtrele nu lărgesc accesul |
+| `integration/attachments.test.js` | 19 | tip după conținut, 413 / 415, `../`, IDOR la descărcare, curățenie la eșec |
+| `integration/reports.test.js` | 13 | rapoarte și utilizatori, doar admin |
+| `integration/notifications.test.js` | 16 | outbox în tranzacție, reîncercări, erori definitive, idempotență |
+| `integration/notifier-contract.test.js` | 6 | contractul serviciului simulat, inclusiv cereri simultane |
+| `integration/seed.test.js` | 12 | volum, stări, cronologii consistente, fără emailuri, reproductibil |
+| `integration/health.test.js` | 1 | serverul răspunde |
+
+**Coverage (server/src):**
+
+| Metrică | Rezultat | Prag |
+|---|---|---|
+| Statements | 96,4% | 70% |
+| Branches | 89,0% | 60% |
+| Functions | 98,1% | — |
+| Lines | 97,9% | — |
+
+**Probe de verificare (mutation testing manual).** La fiecare pas am stricat intenționat codul și am verificat că pică testul care trebuie. Exemple: audit scris în afara tranzacției, filtre combinate cu SAU, lipsa listei albe la sortare, încredere în tipul de fișier declarat de browser, lipsa cheii de idempotență. De trei ori proba **nu** a fost prinsă: testul era prea slab și l-am întărit (zerourile din rapoarte, ascunderea parolei SMTP, cazul `consistent: false`). Detalii în `docs/ai-usage.md`.
+
+### Lacune cunoscute (ce nu e testat și ce risc implică)
+
+| Ce nu e acoperit | De ce | Risc | Plan |
+|---|---|---|---|
+| Concurența pe baza de date **din fișier** | testele folosesc SQLite în memorie; seed-ul pe fișier a rulat corect, dar secvențial | mediu: `SQLITE_BUSY` sub încărcare | testul k6 din M3 |
+| Trimiterea automată în fundal (`scheduleDispatch`) | oprită intenționat în teste (ar rula după ce testul s-a terminat) | mic: funcția doar apelează `dispatchNotifications`, care e testată | verificare manuală / E2E în M3 |
+| Serviciul de email **oprit** (conexiune refuzată) | testăm 503 și timeout, nu lipsa totală a serviciului | mic: aceeași ramură „reîncercabil” | test suplimentar dacă rămâne timp |
+| Trimitere reală prin Gmail | nu trimitem emailuri reale din teste / CI | mic: transportul e testat cu un poștaș fals | `npm run mail:test`, manual |
+| Rândurile `pending` rămase după o oprire a serverului | nu există încă un proces care să le reia | mic | comandă de retrimitere în M3 |
+| Interfața (SPA) | nu există încă | — | Playwright în M3 |
+| Scanare automată de securitate | — | — | ZAP în M3 |
