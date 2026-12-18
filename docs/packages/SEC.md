@@ -54,7 +54,7 @@ Partea de **teste manuale automatizate** din planul de mai sus e gata; scanarea 
 |---|---|---|---|
 | **Autorizare pe obiect (IDOR)** | alt solicitant / un evaluator nerepartizat încearcă să citească, editeze, depună, decidă, răspundă la clarificări, vadă cronologia, încarce sau descarce atașamente | `requests-applicant`, `requests-review`, `audit-timeline`, `attachments` (10 teste IDOR) | **404** peste tot, identic cu „nu există”; încercarea apare în audit ca `access.denied` |
 | Filtrele listei | un filtru sau o căutare nu poate lărgi ce vezi | `requests-list` („Filtrele NU lărgesc accesul”) | trece; proba „SAU în loc de ȘI” e prinsă |
-| Autorizare pe rol | solicitantul aprobă / repartizează / vede jurnalul / rapoartele; adminul depune sau decide în locul altora | `requests-*`, `audit-timeline`, `reports` | **403** |
+| Autorizare pe rol | solicitantul aprobă / repartizează / vede jurnalul / rapoartele; adminul depune sau decide în locul altora | `requests-*`, `audit-timeline`, `reports`, `role-denials` | **403**; din upgrade-ul de după revizuire, fiecare refuz apare în audit ca `access.denied` (cu metoda, adresa fără query și rolurile cerute) |
 | Mass assignment | `role` la înregistrare; `status`, `applicantId`, `reviewerId` la crearea cererii | `auth`, `requests-applicant` | câmpurile sunt ignorate |
 | Sesiune | cookie `httpOnly` + `SameSite=Strict` (+ `Secure` în producție); token falsificat, expirat sau al unui cont șters; logout; rolul citit din baza de date, nu din token | `auth` (23 de teste) | trece; probele „fără httpOnly” și „decode fără verificare” sunt prinse |
 | Forță brută | 10 încercări de login pe minut | `auth` | a 11-a primește **429** |

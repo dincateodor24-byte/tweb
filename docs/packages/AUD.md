@@ -17,7 +17,7 @@ Evenimentele importante se înregistrează cu **actor, timp, obiect, acțiune ș
 | `details` | `{ "reason": "...", "reviewerId": 12 }` (fără date sensibile) |
 | `ip` | adresa clientului |
 
-**Acțiuni înregistrate:** `auth.register`, `auth.login`, `auth.login_failed`, `request.create`, `request.update`, `request.submit`, `request.assign`, `request.reassign`, `request.approve`, `request.reject`, `request.request_clarification`, `request.respond_clarification`, `attachment.upload`, `access.denied` (încercări refuzate pe o cerere) și `notification.sent` / `notification.failed`.
+**Acțiuni înregistrate:** `auth.register`, `auth.login`, `auth.login_failed`, `request.create`, `request.update`, `request.submit`, `request.assign`, `request.reassign`, `request.approve`, `request.reject`, `request.request_clarification`, `request.respond_clarification`, `attachment.upload`, `access.denied` (încercări refuzate: pe o cerere care nu e a ta, cu `targetType = request`, sau pe o acțiune care nu e pentru rolul tău, cu `targetType = endpoint`) și `notification.sent` / `notification.failed`.
 
 ## Alternative analizate (M1)
 
@@ -108,7 +108,7 @@ Toate cele 240 de cereri din seed au cronologia consistentă (verificat automat 
 
 ## Rezultate
 
-- Toate testele de mai sus trec (la finalul M2: 262 de teste în total).
+- Toate testele de mai sus trec (la finalul M2: 262 de teste; după upgrade-urile de revizuire: 272).
 - **Probe de verificare** (am stricat intenționat codul și am urmărit că testele pică):
   - auditul scris în afara tranzacției: pică testul de rollback;
   - `consistent` forțat la `true`: pică testul de detectare;
@@ -117,6 +117,7 @@ Toate cele 240 de cereri din seed au cronologia consistentă (verificat automat 
 
 ## Limite
 
+- **Refuzurile repetate umplu jurnalul.** Fiecare 403 / 404 refuzat se notează, deci un cont care încearcă în buclă adaugă multe rânduri. Pentru temă e acceptabil (jurnalul e mic, iar adminul vede exact cine a făcut-o); în producție s-ar adăuga o limită de cereri pe utilizator.
 - Triggerele nu protejează împotriva cuiva care are acces direct la fișierul `.sqlite` și le poate șterge. Detectarea prin `consistent` prinde schimbările de stare fără audit, dar nu și ștergerea unor intrări de audit împreună cu triggerele. O protecție mai puternică ar fi un lanț de hash-uri (fiecare intrare conține hash-ul celei anterioare). Vezi ADR 0001.
 - Ordinea evenimentelor se bazează pe ora serverului și pe id-ul crescător.
 - Detaliile de audit conțin motivele deciziilor și emailul încercat la login-urile eșuate, dar niciodată parole sau hash-uri (verificat de test).

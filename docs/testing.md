@@ -60,7 +60,7 @@ npm run coverage    # teste + raport coverage (server/coverage/index.html)
 
 Comandă: `npm run coverage` (din rădăcina repo-ului). Rulează și în GitHub Actions la fiecare push.
 
-**262 de teste, toate trec** (aproximativ 45 de secunde pe un laptop obișnuit).
+**272 de teste, toate trec** (262 la finalul M2 + 10 din upgrade-urile de după revizuirea cu criticul) (aproximativ 45 de secunde pe un laptop obișnuit).
 
 | Fișier | Teste | Ce acoperă |
 |---|---|---|

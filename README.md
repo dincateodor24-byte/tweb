@@ -148,7 +148,7 @@ Se adaugă în M3 (`load/`, `zap/`). Vezi `docs/capacity.md` și `docs/packages/
 | Etapă | Stare |
 |---|---|
 | M1: analiză, design, schelet | gata |
-| M2: backend, teste, primul pachet (AUD) | gata: 262 de teste, coverage 96% / 89%, seed, email simulat + Gmail |
+| M2: backend, teste, primul pachet (AUD) | gata: 272 de teste, coverage 96% / 89%, seed, email simulat + Gmail |
 | M3: SPA, E2E, ZAP, încărcare | planificat |
 
 Rezultatele detaliate: `docs/testing.md` (teste, coverage, lacune), `docs/packages/AUD.md`, `docs/packages/SEC.md`.
