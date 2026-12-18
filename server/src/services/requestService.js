@@ -152,7 +152,10 @@ export async function updateRequest(user, id, data, { ip, now = new Date() } = {
     throw conflict(`Cererea nu mai poate fi editată în starea ${request.status}`, 'INVALID_TRANSITION');
   }
 
-  const changes = Object.fromEntries(EDITABLE_FIELDS.filter((f) => f in data).map((f) => [f, data[f]]));
+  // Păstrăm doar câmpurile care chiar se schimbă, iar pentru jurnal și valoarea de dinainte.
+  const changed = EDITABLE_FIELDS.filter((f) => f in data && data[f] !== request[f]);
+  const changes = Object.fromEntries(changed.map((f) => [f, data[f]]));
+  const history = Object.fromEntries(changed.map((f) => [f, { before: request[f], after: data[f] }]));
 
   await withTransaction(async (transaction) => {
     // Actualizare CONDIȚIONATĂ: reușește doar dacă starea nu s-a schimbat între timp.
@@ -171,8 +174,8 @@ export async function updateRequest(user, id, data, { ip, now = new Date() } = {
         fromStatus: request.status,
         toStatus: request.status,
         outcome: 'success',
-        // Notăm CE câmpuri s-au schimbat (valorile vechi și noi pot fi lungi).
-        details: { fields: Object.keys(changes) },
+        // Notăm ce câmpuri s-au schimbat și DIN CE ÎN CE, ca istoricul conținutului să poată fi refăcut.
+        details: { fields: changed, changes: history },
         ip,
         at: now,
       },

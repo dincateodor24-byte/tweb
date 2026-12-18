@@ -153,12 +153,50 @@ describe('PATCH /api/requests/:id — editare', () => {
     expect((await Request.findByPk(cerere.id)).title).toBe(cerereValida.title);
   });
 
-  it('scrie în audit ce câmpuri s-au schimbat', async () => {
+  it('scrie în audit ce câmpuri s-au schimbat, cu valoarea veche și cea nouă', async () => {
     const cerere = await ciornaAnei();
     await asAna.patch(`/api/requests/${cerere.id}`).send({ title: 'Titlu schimbat aici' });
     const entry = await AuditLog.findOne({ where: { action: 'request.update', targetId: cerere.id } });
 
-    expect(entry.details).toEqual({ fields: ['title'] });
+    expect(entry.details).toEqual({
+      fields: ['title'],
+      changes: { title: { before: cerere.title, after: 'Titlu schimbat aici' } },
+    });
+  });
+
+  it('un câmp trimis cu aceeași valoare nu apare ca schimbare', async () => {
+    const cerere = await ciornaAnei();
+    await asAna.patch(`/api/requests/${cerere.id}`).send({ title: cerere.title, category: 'bursa_merit' });
+    const entry = await AuditLog.findOne({ where: { action: 'request.update', targetId: cerere.id } });
+
+    expect(entry.details.fields).toEqual(['category']);
+    expect(Object.keys(entry.details.changes)).toEqual(['category']);
+  });
+
+  it('AUD: din cronologie se poate afla ce a văzut evaluatorul ÎNAINTE de editarea de la clarificări', async () => {
+    // Ana scrie „1200 lei”, evaluatoarea cere clarificări, Ana schimbă în „2500 lei”.
+    const { body } = await asAna.post('/api/requests').send({
+      title: 'Bursă socială cu venit',
+      category: 'bursa_sociala',
+      description: 'Venitul familiei este de 1200 lei pe membru.',
+    });
+    const id = body.request.id;
+    const admin = await createUser('admin');
+    const eva = await createUser('reviewer');
+    const [asAdmin, asEva] = await Promise.all([loginAs(app, admin), loginAs(app, eva)]);
+    await asAna.post(`/api/requests/${id}/submit`);
+    await asAdmin.post(`/api/requests/${id}/assign`).send({ reviewerId: eva.id });
+    await asEva.post(`/api/requests/${id}/decisions`).send({ decision: 'request_clarification', reason: 'Confirmați venitul exact.' });
+    await asAna.patch(`/api/requests/${id}`).send({ description: 'Venitul familiei este de 2500 lei pe membru, am greșit.' });
+
+    const timeline = (await asAdmin.get(`/api/requests/${id}/timeline`)).body;
+    const edit = timeline.events.find((e) => e.action === 'request.update');
+
+    expect(edit.fromStatus).toBe('clarification_requested');
+    expect(edit.details.changes.description).toEqual({
+      before: 'Venitul familiei este de 1200 lei pe membru.',
+      after: 'Venitul familiei este de 2500 lei pe membru, am greșit.',
+    });
   });
 });
 
