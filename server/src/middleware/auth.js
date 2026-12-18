@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { models } from '../models/index.js';
 import { unauthenticated, forbidden } from '../errors.js';
+import { recordAudit } from '../services/auditService.js';
 
 export const SESSION_COOKIE = 'session';
 
@@ -41,11 +42,28 @@ export async function authenticate(req, res, next) {
   return next();
 }
 
-/** Paznicul 2: ai rolul potrivit? Folosire: requireRole('admin') sau requireRole('reviewer', 'admin'). */
+/**
+ * Paznicul 2: ai rolul potrivit? Folosire: requireRole('admin') sau requireRole('reviewer', 'admin').
+ * Un refuz se notează în audit (access.denied), ca adminul să vadă cine a încercat ce nu avea voie.
+ */
 export function requireRole(...roles) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.user) return next(unauthenticated());
-    if (!roles.includes(req.user.role)) return next(forbidden());
-    return next();
+    if (roles.includes(req.user.role)) return next();
+
+    try {
+      await recordAudit({
+        actor: req.user,
+        action: 'access.denied',
+        targetType: 'endpoint',
+        outcome: 'denied',
+        // Doar adresa, fără partea de după „?”: acolo pot fi texte căutate de utilizator.
+        details: { method: req.method, path: req.originalUrl.split('?')[0], requiredRoles: roles },
+        ip: req.ip,
+      });
+    } catch (err) {
+      return next(err); // dacă nici auditul nu merge, răspundem 500: tot refuz, nu acces
+    }
+    return next(forbidden());
   };
 }

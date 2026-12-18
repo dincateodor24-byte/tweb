@@ -22,8 +22,8 @@ const listQuery = z.object({
 });
 
 /**
- * Doar adminul citește jurnalul. Spre deosebire de requireRole, aici notăm și
- * încercările refuzate, ca adminul să vadă cine a încercat să acceseze jurnalul.
+ * Doar adminul citește jurnalul. Ca requireRole, notăm și încercările refuzate, dar cu
+ * acțiunea „audit.view”, ca adminul să vadă separat cine a încercat să citească jurnalul.
  */
 async function adminOnlyAudited(req, res, next) {
   if (req.user.role === 'admin') return next();
