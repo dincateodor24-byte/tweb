@@ -1,30 +1,49 @@
 import { useEffect, useState } from 'react';
+import { api } from './api.js';
+import LoginPage from './pages/LoginPage.jsx';
 import './App.css';
 
-// Schelet M1: pagina verifică doar că frontend-ul vorbește cu backend-ul.
-// Ecranele complete pentru cele trei roluri vin în M3.
 export default function App() {
-  const [state, setState] = useState({ loading: true, data: null, error: null });
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
+  // La deschiderea paginii întrebăm serverul: „sunt deja logat?”
   useEffect(() => {
-    fetch('/api/health')
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
+    api('/auth/me')
+      .then((data) => setUser(data.user))
+      .catch((err) => {
+        // 401 = nu ești logat. E normal, deci nu afișăm eroare.
+        if (err.status !== 401) setError(err.message);
       })
-      .then((data) => setState({ loading: false, data, error: null }))
-      .catch((error) => setState({ loading: false, data: null, error: error.message }));
+      .finally(() => setLoading(false));
   }, []);
+
+  async function handleLogout() {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+      setUser(null);
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   return (
     <main className="container">
       <h1>Aprobări administrative</h1>
-      <p>Depunere, evaluare și auditare a cererilor.</p>
-      <section className="status" aria-live="polite">
-        {state.loading && <p>Se verifică legătura cu serverul…</p>}
-        {state.error && <p className="error">Serverul nu răspunde ({state.error}). Pornește API-ul cu „npm run dev” în folderul server.</p>}
-        {state.data && <p className="ok">Server conectat — {state.data.status} ({state.data.time})</p>}
-      </section>
+
+      {loading && <p>Se încarcă…</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {!loading && !user && <LoginPage onLogin={setUser} />}
+
+      {user && (
+        <section>
+          <p>Salut, {user.fullName}! Rolul tău: {user.role}</p>
+          <button onClick={handleLogout}>Ieși din cont</button>
+        </section>
+      )}
     </main>
   );
 }
