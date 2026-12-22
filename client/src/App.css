@@ -124,3 +124,29 @@ button.secondary {
   background: #fff;
   color: #1f5fbf;
 }
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.details dt {
+  font-weight: 600;
+}
+
+.details dd {
+  margin: 0;
+}
+
+.description {
+  white-space: pre-wrap; /* păstrează rândurile noi scrise de solicitant */
+}
+
+.history li {
+  margin-bottom: 0.75rem;
+}
+
+.history p {
+  margin: 0.25rem 0 0;
+}

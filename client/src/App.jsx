@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
+import { Link, Route, Routes, useNavigate} from 'react-router';
 import { api } from './api.js';
 import LoginPage from './pages/LoginPage.jsx';
 import RequestsPage from './pages/RequestsPage.jsx';
+import RequestDetailPage from './pages/RequestDetailPage.jsx';
 import './App.css';
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+    const navigate = useNavigate();
 
   // La deschiderea paginii întrebăm serverul: „sunt deja logat?”
   useEffect(() => {
@@ -24,6 +27,7 @@ export default function App() {
     try {
       await api('/auth/logout', { method: 'POST' });
       setUser(null);
+      navigate('/'); // următorul utilizator începe de la listă
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -47,7 +51,18 @@ export default function App() {
             </span>
             <button onClick={handleLogout}>Ieși din cont</button>
           </header>
-          <RequestsPage user={user} />
+                    <Routes>
+            <Route path="/" element={<RequestsPage user={user} />} />
+            <Route path="/requests/:id" element={<RequestDetailPage />} />
+            <Route
+              path="*"
+              element={
+                <p>
+                  Pagina nu există. <Link to="/">Înapoi la listă</Link>
+                </p>
+              }
+            />
+          </Routes>
         </>
       )}
     </main>

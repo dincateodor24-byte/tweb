@@ -21,3 +21,14 @@ export const CATEGORY_LABELS = {
 export function formatDate(value) {
   return value ? new Date(value).toLocaleDateString('ro-RO') : '—';
 }
+
+export const DECISION_LABELS = {
+    approve: 'Aprobata',
+    reject: 'Respinsa',
+    request_clarification: 'Clarificari cerute',
+};
+
+// „2026-09-21T08:11:00.000Z” → „21.09.2026, 11:11”
+export function formatDateTime(value) {
+  return value ? new Date(value).toLocaleString('ro-RO', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+}

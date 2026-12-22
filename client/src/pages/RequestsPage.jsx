@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api.js';
 import { STATUS_LABELS, CATEGORY_LABELS, formatDate } from '../labels.js';
 import FiltersBar from '../components/FiltersBar.jsx';
@@ -75,7 +76,9 @@ export default function RequestsPage({ user }) {
               {data.items.map((request) => (
                 <tr key={request.id}>
                   <td>{request.id}</td>
-                  <td>{request.title}</td>
+                  <td>
+                    <Link to={`/requests/${request.id}`}>{request.title}</Link>
+                  </td>
                   <td>{CATEGORY_LABELS[request.category]}</td>
                   <td>
                     <span className={`badge badge-${request.status}`}>{STATUS_LABELS[request.status]}</span>
