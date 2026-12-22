@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 import LoginPage from './pages/LoginPage.jsx';
+import RequestsPage from './pages/RequestsPage.jsx';
 import './App.css';
 
 export default function App() {
@@ -39,10 +40,15 @@ export default function App() {
       {!loading && !user && <LoginPage onLogin={setUser} />}
 
       {user && (
-        <section>
-          <p>Salut, {user.fullName}! Rolul tău: {user.role}</p>
-          <button onClick={handleLogout}>Ieși din cont</button>
-        </section>
+        <>
+          <header className="topbar">
+            <span>
+              {user.fullName} ({user.role})
+            </span>
+            <button onClick={handleLogout}>Ieși din cont</button>
+          </header>
+          <RequestsPage user={user} />
+        </>
       )}
     </main>
   );
