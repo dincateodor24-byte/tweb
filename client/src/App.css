@@ -18,3 +18,34 @@
 .error {
   color: #b42318;
 }
+
+
+.form {
+  display: grid;
+  gap: 1rem;
+  max-width: 360px;
+}
+
+.form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input, button {
+   font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #767676;
+  border-radius: 6px;
+}
+
+button {
+  background: #1f5fbf;
+  border-color: #1f5fbf;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
