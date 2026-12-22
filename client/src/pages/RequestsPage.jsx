@@ -1,34 +1,48 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { STATUS_LABELS, CATEGORY_LABELS, formatDate } from '../labels.js';
+import FiltersBar from '../components/FiltersBar.jsx';
 
 const TITLES = {
-    applicant: 'Cererile mele',
-    reviewer: 'Cereri repartizate mie',
-    admin: 'Toate cererile'
+  applicant: 'Cererile mele',
+  reviewer: 'Cereri repartizate mie',
+  admin: 'Toate cererile',
 };
 
 export default function RequestsPage({ user }) {
-    const [page, setPage] = useState(1);
+  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState({ status: '', category: '', q: '' });
   const [data, setData] = useState(null); // răspunsul serverului: { items, page, totalPages, total }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Rulează la început și de fiecare dată când se schimbă `page` sau `filters`.
+  useEffect(() => {
+    // URLSearchParams construiește partea de după „?” și codifică singur spațiile și diacriticele.
+    const params = new URLSearchParams({ page, pageSize: 10 });
+    if (filters.status) params.set('status', filters.status);
+    if (filters.category) params.set('category', filters.category);
+    if (filters.q) params.set('q', filters.q);
 
-//Ruleaza la inceput si de fiecare data cand se schimba 'page'
-useEffect(() => {
-    api(`/requests?page=${page}&pageSize=10`)
+    api(`/requests?${params}`)
       .then((result) => {
         setData(result);
         setError(null);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [page]);
+  }, [page, filters]);
 
-  function goToPage(newPage){
+  function goToPage(newPage) {
     setLoading(true);
     setPage(newPage);
+  }
+
+  // Filtre noi → începem iar de la pagina 1.
+  function applyFilters(newFilters) {
+    setLoading(true);
+    setFilters(newFilters);
+    setPage(1);
   }
 
   // Solicitantul își vede doar cererile lui, deci coloana „Solicitant” nu-i folosește.
@@ -38,9 +52,11 @@ useEffect(() => {
     <section>
       <h2>{TITLES[user.role]}</h2>
 
+      <FiltersBar onApply={applyFilters} />
+
       {error && <p className="error" role="alert">{error}</p>}
       {loading && !data && <p>Se încarcă cererile…</p>}
-      {data && data.items.length === 0 && <p>Nu există cereri.</p>}
+      {data && data.items.length === 0 && <p>Nicio cerere nu corespunde.</p>}
 
       {data && data.items.length > 0 && (
         <div className="table-wrap">
