@@ -150,3 +150,11 @@ button.secondary {
 .history p {
   margin: 0.25rem 0 0;
 }
+
+small {
+  color: #57606a;
+}
+
+.row-denied {
+  background: #fff5f5;
+}

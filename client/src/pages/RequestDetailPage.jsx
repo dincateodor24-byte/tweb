@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
+import Timeline from '../components/Timeline.jsx';
 import { STATUS_LABELS, CATEGORY_LABELS, DECISION_LABELS, formatDate, formatDateTime } from '../labels.js';
 
-export default function RequestDetailPage() {
+export default function RequestDetailPage({user}) {
   // Din adresa /requests/7, useParams() ne dă { id: '7' }.
   const { id } = useParams();
   const [request, setRequest] = useState(null);
@@ -96,6 +97,9 @@ export default function RequestDetailPage() {
           ))}
         </ol>
       )}
+      
+      <h3>Istoric (jurnalul de audit)</h3>
+      <Timeline requestId={request.id} isAdmin={user.role === 'admin'} />
     </section>
   );
 }

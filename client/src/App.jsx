@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Route, Routes, useNavigate} from 'react-router';
+import { Link, Route, Routes, useNavigate } from 'react-router';
 import { api } from './api.js';
 import LoginPage from './pages/LoginPage.jsx';
 import RequestsPage from './pages/RequestsPage.jsx';
@@ -10,7 +10,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
   // La deschiderea paginii întrebăm serverul: „sunt deja logat?”
   useEffect(() => {
@@ -51,10 +51,9 @@ export default function App() {
             </span>
             <button onClick={handleLogout}>Ieși din cont</button>
           </header>
-                    <Routes>
+          <Routes>
             <Route path="/" element={<RequestsPage user={user} />} />
-            <Route path="/requests/:id" element={<RequestDetailPage />} />
-            <Route
+            <Route path="/requests/:id" element={<RequestDetailPage user={user} />} />            <Route
               path="*"
               element={
                 <p>
